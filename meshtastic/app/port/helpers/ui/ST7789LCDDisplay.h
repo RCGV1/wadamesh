@@ -2,11 +2,34 @@
 #pragma once
 #include "WadaPlatform.h"
 #include "helpers/ui/DisplayDriver.h"
+#ifdef WADA_PAGER
+#include "PagerPanel.h"
+#else
 #include <Adafruit_ST7789.h>
+#endif
 #include <SPI.h>
+#if defined(WADA_M9) || defined(WADA_RAK)
+extern SPIClass SPI_HSPI; // owned by the native SD driver
+#endif
 class ST7789LCDDisplay : public DisplayDriver
 {
+#ifdef WADA_PAGER
+    PagerPanel panel;
+#elif defined(WADA_M9)
+    Adafruit_ST7789 panel{&SPI_HSPI, 16, 15, 14};
+#elif defined(WADA_RAK)
+    Adafruit_ST7789 panel{&SPI_HSPI, PIN_TFT_CS, PIN_TFT_DC, -1};
+#elif defined(WADA_HELTEC)
+    SPIClass displayBus{HSPI};
+    Adafruit_ST7789 panel{&displayBus, PIN_TFT_CS, PIN_TFT_DC, PIN_TFT_RST};
+#else
     Adafruit_ST7789 panel{&SPI, 12, 11, -1};
+#endif
+#ifdef WADA_M9
+    static constexpr int backlight = 17, lit = LOW;
+#else
+    static constexpr int backlight = PIN_TFT_LEDA_CTL, lit = HIGH;
+#endif
     bool on = true;
     uint16_t color = 0xffff;
     struct Guard {
@@ -15,26 +38,37 @@ class ST7789LCDDisplay : public DisplayDriver
     };
 
   public:
+#ifdef WADA_PAGER
+    ST7789LCDDisplay() : DisplayDriver(480, 222) {}
+#else
     ST7789LCDDisplay() : DisplayDriver(240, 320) {}
+#endif
     bool begin()
     {
         Guard g;
+#ifdef WADA_PAGER
+        panel.init();
+#else
+#ifdef WADA_HELTEC
+        displayBus.begin(PIN_TFT_SCL, -1, PIN_TFT_SDA, PIN_TFT_CS);
+#endif
         panel.init(240, 320);
         panel.setRotation(0);
-        pinMode(42, OUTPUT);
-        digitalWrite(42, HIGH);
+#endif
+        pinMode(backlight, OUTPUT);
+        digitalWrite(backlight, lit);
         return true;
     }
     bool isOn() override { return on; }
     void turnOn() override
     {
         on = true;
-        digitalWrite(42, HIGH);
+        digitalWrite(backlight, lit);
     }
     void turnOff() override
     {
         on = false;
-        digitalWrite(42, LOW);
+        digitalWrite(backlight, !lit);
     }
     void clear() override
     {
@@ -84,7 +118,9 @@ class ST7789LCDDisplay : public DisplayDriver
     void setDisplayRotation(uint8_t r)
     {
         Guard g;
+#ifndef WADA_PAGER
         panel.setRotation(r);
+#endif
         setLogicalSize(panel.width(), panel.height());
     }
     void writePixelsRGB565(int x, int y, int w, int h, const uint16_t *pixels)

@@ -1,0 +1,18 @@
+wait 3600
+expect-state "node_count" "4"
+type s
+wait 500
+expect-text "LoRa"
+key down 2
+wait 500
+key right
+wait 500
+expect-value "Region" "US"
+shot pager-lora
+state "state.json"
+key left
+wait 1800
+expect-text "Profile"
+expect-text "Display"
+shot pager-back
+quit

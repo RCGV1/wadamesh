@@ -41,7 +41,11 @@ class NoRadioInterface : public BaseSerialInterface
     bool hasBleCapability() const override { return true; }
 } serialInterface;
 } // namespace
+#ifdef WADA_SIM_PAGER
+TLoraPagerBoard board;
+#else
 WebBoard board;
+#endif
 WebRadio radio_driver;
 ClockFloorRTC rtc_clock(baseClock);
 WebSensorManager sensors;

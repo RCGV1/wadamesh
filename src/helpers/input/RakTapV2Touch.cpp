@@ -12,7 +12,7 @@
 //
 // Protocol reference: LovyanGFX Touch_FT5x06.cpp (FreeBSD license)
 
-#if defined(HAS_RAK_TAP_V2) && defined(ESP32)
+#if (defined(HAS_RAK_TAP_V2) || defined(WADA_RAK)) && defined(ESP32)
 
 #include "HeltecV4CapTouch.h"
 #include <Arduino.h>

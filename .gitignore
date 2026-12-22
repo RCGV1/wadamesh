@@ -62,3 +62,4 @@ src/ui-touch/doc_radio_apps.h
 # Python build/test caches
 __pycache__/
 *.pyc
+/.installer/

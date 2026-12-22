@@ -151,6 +151,16 @@
   #define CAP_OTA          1   // native dual-OTA slot
   #define CAP_LOCK_SCREEN  1
 
+#elif defined(WADA_PAGER) || defined(WADA_M9) // Native Meshtastic owns SD and power management
+  #define CAP_TOUCH        0
+  #define CAP_ROTATABLE    0
+  #define CAP_LARGE_SCREEN 0
+  #define CAP_SD           0
+  #define CAP_FILESYSTEM   0
+  #define CAP_GPS          1
+  #define CAP_OTA          0
+  #define CAP_LOCK_SCREEN  1
+
 #elif defined(TLORA_PAGER)              // ===== LilyGo T-LoRa Pager (ESP32-S3) =====
   #define CAP_TOUCH        0   // no touchscreen — keyboard + rotary encoder nav only
   #define CAP_ROTATABLE    0   // fixed 480x222 landscape via hardware MADCTL rotation
@@ -349,6 +359,14 @@
   #define CAP_UI_SIZE 0
 #endif
 
+// Both firmware backends use the Pager's fixed landscape layout and wheel.
+// TLORA_PAGER alone still selects the MeshCore-specific peripheral drivers.
+#if defined(TLORA_PAGER) || defined(WADA_PAGER)
+  #define CAP_PAGER_UI 1
+#else
+  #define CAP_PAGER_UI 0
+#endif
+
 // ---- Derived input capabilities ---------------------------------------------
 // Physical keyboard: T-Deck matrix, Tanmatsu keypad, the pager's TCA8418, or
 // the ThinkNode M9 keyboard.
@@ -396,8 +414,8 @@
 // this flag pulls in must not assume a physical keyboard is also compiled.
 // Touchscreen-only boards that take a Bluetooth, CardKB or clip-on keyboard join
 // too: the group stays empty (and invisible) until a keyboard connects.
-#if defined(HAS_TANMATSU) || defined(HAS_TDECK_TRACKBALL) || defined(HAS_TDECK_PRO) || defined(TLORA_PAGER) || defined(HAS_THINKNODE_M9) || defined(ATTAKY_MESH_SERIES) || \
-    (CAP_EXT_KEYBOARD && !CAP_KEYBOARD) || (defined(WADA_WEB) && defined(HAS_M9_KEYBOARD))
+#if defined(WADA_PAGER) || defined(HAS_TANMATSU) || defined(HAS_TDECK_TRACKBALL) || defined(HAS_TDECK_PRO) || defined(TLORA_PAGER) || defined(HAS_THINKNODE_M9) || defined(ATTAKY_MESH_SERIES) || \
+    (CAP_EXT_KEYBOARD && !CAP_KEYBOARD) || defined(HAS_M9_KEYBOARD)
   // (The last term is the M9 flavour of the host build, web/CMakeLists.txt WADA_HOST_BOARD=m9:
   // the ThinkNode M9's key path on the web board, for scripted navigation tests.)
   #define CAP_KEYPAD_NAV 1

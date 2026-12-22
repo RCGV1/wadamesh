@@ -20,12 +20,18 @@ for source, name in [
     args[args.index("-c") + 1] = str(source)
     args += ["-UNDEBUG", "-I" + str(here.parent)]
     subprocess.run(args, cwd=base["directory"], check=True)
-objects = list((build / "CMakeFiles/wadamesh-meshtastic-sim.dir").rglob("*.o"))
+# Stale objects can remain after switching between firmware and standalone Nanopb.
+objects = []
+for entry in entries:
+    args = shlex.split(entry["command"])
+    obj = build / args[args.index("-o") + 1]
+    if "wadamesh-meshtastic-sim.dir" in obj.parts:
+        objects.append(obj)
 selected = [
     str(x)
     for x in objects
     if "/WadaPacketComms/" in str(x)
-    or "/Nanopb/" in str(x)
+    or x.name in {"pb_common.c.o", "pb_encode.c.o", "pb_decode.c.o"}
     or ("/generated/meshtastic/" in str(x) and "deviceonly" not in str(x))
     or x.name == "WadaNativeConfig.cpp.o"
 ]

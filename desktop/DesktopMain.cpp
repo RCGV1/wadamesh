@@ -6,6 +6,9 @@
 #include <Arduino.h>
 
 #include "ScriptUI.h"
+#ifdef WADA_M9
+#include <M9Keyboard.h>
+#endif
 #include "wada_host.h"
 #if defined(WADA_SIM_PAGER)
 void simPagerHoldKey(uint8_t c, uint32_t ms); // web/sim_pager/SimPager.cpp
@@ -93,6 +96,20 @@ void keyDown(const SDL_Keysym &k)
     case SDLK_RIGHT:
         webKeyPush(0xB7);
         break;
+#ifdef WADA_M9
+    case SDLK_F1:
+        webKeyPush(M9_KEY_LEFT_MESSAGE);
+        break;
+    case SDLK_F2:
+        webKeyPush(M9_KEY_HOME);
+        break;
+    case SDLK_F3:
+        webKeyPush(M9_KEY_MAP);
+        break;
+    case SDLK_F4:
+        webKeyPush(M9_KEY_CTRL);
+        break;
+#endif
     case SDLK_F12: {
         char name[64];
         snprintf(name, sizeof name, "/wadamesh-%lu.png", (unsigned long)millis());
@@ -337,7 +354,11 @@ int main(int argc, char **argv)
     setenv("WADA_NET", "0", 0); // Offline UI simulation; no external tile/store requests.
     bool headless = false;
     int scale = 2;
+#ifdef WADA_SIM_PAGER
+    wadaWebSetSize(480, 222);
+#else
     wadaWebSetSize(320, 240);
+#endif
     std::string script_path;
 
     for (int i = 1; i < argc; ++i) {

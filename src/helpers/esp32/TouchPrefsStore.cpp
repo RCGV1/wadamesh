@@ -81,7 +81,7 @@ static const uint8_t  DEFAULT_UI_ROTATION      = 0;
 using TouchCfg = TouchPrefsSchema::Config;
 
 static TouchCfg s_cfg;
-#if defined(TLORA_PAGER)
+#if defined(TLORA_PAGER) || defined(WADA_PAGER)
 // The Pager's keyboard-navigation keys (#591): I up, K down, J left, L right, no
 // Select/Back letter (Enter and Backspace-hold do those), U/O scroll. Clear of the
 // Pager's fixed letters (Q/E slider nudge, W/A/X/D map pan) and of its tab keys.
@@ -147,14 +147,14 @@ static void cfgSetDefaults(TouchCfg& c) {
   c.map_show_tilexyz  = 0;      // v50: the "z12  12/2105/1376" tile-path line is developer clutter on the map; opt-in via Map options
   c.map_show_contacts = 1;
   c.app_grid_large    = 0;      // default: compact app grid (T-Deck 4 cols / V4 3 cols)
-#if defined(TLORA_PAGER) || defined(HELTEC_LORA_V4_R8) || defined(HAS_THINKNODE_M9) || defined(HAS_TDECK_GT911)
+#if defined(TLORA_PAGER) || defined(WADA_PAGER) || defined(HELTEC_LORA_V4_R8) || defined(HAS_THINKNODE_M9) || defined(HAS_TDECK_GT911)
   c.ui_scale          = 0;      // Font-only presets start at the existing typography.
 #else
   c.ui_scale          = 1;      // large-screen boards keep their existing 150% default
 #endif
 #if defined(HAS_TANMATSU)
   c.kbd_nav           = 1;      // Tanmatsu: no touchscreen — keyboard nav is the only input, always on
-#elif defined(TLORA_PAGER)
+#elif defined(TLORA_PAGER) || defined(WADA_PAGER)
   c.kbd_nav           = 1;      // Pager (#591): letter navigation on by default (I/K/J/L, U/O)
 #else
   c.kbd_nav           = 0;      // T-Deck / V4: keyboard navigation OFF by default (opt-in; persists once toggled on)
@@ -204,7 +204,7 @@ static void cfgSetDefaults(TouchCfg& c) {
   c.app_hide          = (1u << 12);  // APPHIDE_MQTT: the MQTT bridge starts hidden (experimental + privacy)
   memset(c.lang_file, 0, sizeof c.lang_file);   // no file language: built-in ui_lang column
   c.sleep_idle        = 0;      // default: idle light-sleep OFF
-#if defined(TLORA_PAGER)
+#if defined(TLORA_PAGER) || defined(WADA_PAGER)
   { const char* d = "mchas"; for (int i = 0; i < 5; i++) c.nav_keys[i] = (uint8_t)d[i]; }  // Pager tab mnemonics M/C/H/A/S (#591)
 #else
   { const char* d = "ertui"; for (int i = 0; i < 5; i++) c.nav_keys[i] = (uint8_t)d[i]; }  // default tab hotkeys E/R/T/U/I
@@ -212,7 +212,7 @@ static void cfgSetDefaults(TouchCfg& c) {
   c.map_zoom_buttons  = 0;      // default: map zoom = slider
 #if defined(HAS_TANMATSU)
   { const char* d = "wxads"; for (int i = 0; i < 6; i++) c.nav_dir_keys[i] = (uint8_t)d[i]; }  // Tanmatsu: W up/X down/A left/D right/S select; no Back letter (Esc/F-key), d[5]='\0'
-#elif defined(TLORA_PAGER)
+#elif defined(TLORA_PAGER) || defined(WADA_PAGER)
   touchPrefsPagerNavKeyDefaults(c);   // Pager (#591): I/K/J/L, no Select/Back letter, U/O scroll
 #else
   { const char* d = "wzadsq"; for (int i = 0; i < 6; i++) c.nav_dir_keys[i] = (uint8_t)d[i]; }  // default W/Z/A/D/S/Q
@@ -220,7 +220,7 @@ static void cfgSetDefaults(TouchCfg& c) {
   c.home_is_drawer    = 0;      // default: Home = Commander screen
 #if defined(HAS_TANMATSU)
   c.nav_scroll_keys[0] = 'f';  c.nav_scroll_keys[1] = 'v';   // Tanmatsu scroll-up F / scroll-down V
-#elif defined(TLORA_PAGER)
+#elif defined(TLORA_PAGER) || defined(WADA_PAGER)
   // set with the direction keys above (touchPrefsPagerNavKeyDefaults)
 #else
   c.nav_scroll_keys[0] = 'f';  c.nav_scroll_keys[1] = 'c';   // default scroll-up F / scroll-down C
@@ -324,7 +324,7 @@ static void cfgLoadOrMigrate() {
         // was stored (usually 0, which now means portrait). Start everyone on landscape once.
         if (stored_version < 71) s_cfg.ui_rotation = DEFAULT_UI_ROTATION;
 #endif
-#if defined(TLORA_PAGER)
+#if defined(TLORA_PAGER) || defined(WADA_PAGER)
         // v67 (#591): the Pager gains the T-Deck's keyboard navigation. Its kbd_nav and key
         // bindings were never shown on this board, so the stored values are just the T-Deck
         // defaults (W/Z/A/D..., E/R/T/U/I, nav off), which collide with the Pager's own

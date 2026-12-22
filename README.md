@@ -7,53 +7,153 @@
 
 <p align="center"><b>A real touchscreen UI for your mesh radio.</b> &middot; open source &middot; GPL-3.0</p>
 
-WADAMESH is an LVGL touch UI for mesh radios. This fork supports the existing
-[MeshCore](https://github.com/meshcore-dev/MeshCore) builds and adds a native
-[Meshtastic](https://github.com/meshtastic/firmware) backend for the LilyGo T-Deck.
+WADAMESH brings the same LVGL interface to MeshCore and native
+[Meshtastic](https://github.com/meshtastic/firmware) radios. Choose the network
+first. A MeshCore image cannot join a Meshtastic mesh.
 
-The shared UI lives in `src/ui-touch/`. The Meshtastic adapter lives in
-`meshtastic/app/`; its firmware dependency is pinned in
-[`meshtastic/lock.json`](meshtastic/lock.json). Meshtastic owns the radio,
-routing, encryption, node database and device services.
+## Install over USB
 
-## Meshtastic T-Deck build
+**Have `WadaMesh-Meshtastic.zip`?** Extract the whole folder. On macOS open
+`install.command`. On Linux run `bash install.command`. The bundled installer
+shows only saved Meshtastic images. You need Python 3.10+ with venv, pip and
+internet on first use for esptool. Read the [device limits](#native-meshtastic-support)
+and back up your radio first. Select the board and port, then type `FLASH`.
 
-Requirements: macOS or Linux, Git, Python 3.10+ and PlatformIO Core 6.2+. The native toolchain
-was tested with Core 6.2.1b2; older stable Core installations cannot build the
-pinned ESP32 platform. Use a Python environment containing a compatible Core,
-or pass `--pio-python /path/to/python` to the build command.
+### Install from source
+
+On macOS or Linux, install Git and Python 3.10+ with venv and pip. Use a USB
+data cable and close any serial monitor. Back up the radio before switching
+firmware. The two systems use different flash layouts and you can lose settings,
+identity and message history.
 
 ```sh
 git clone --branch meshtastic https://github.com/RCGV1/wadamesh.git
 cd wadamesh
-python3 scripts/meshtastic.py build
+python3 scripts/install.py
 ```
 
-The wrapper initializes the locked firmware/protobuf dependencies and creates
-an ignored, detached firmware worktree under `.meshtastic/`. Its application
-library links to this repository's UI, includes, backend and tests. The pinned
-dependency checkout remains clean; there is no maintained second UI copy.
+**Already have a factory image and build record?** Use the
+[saved-image shortcut](#install-a-previously-built-image) to skip the firmware
+toolchain. For a local Pager build, run `./install.command --meshtastic pager --flash-built`.
 
-Images are written to
-`.meshtastic/firmware-<revision>/.pio/build/t-deck-tft/`; source revisions and image
-hashes are recorded in `.meshtastic/build-info.json`. The wrapper builds only;
-it has no upload or device-connection command.
+On macOS you can also double-click `install.command` in the checkout. It finds a
+compatible Python or runs Python 3.12 with uv if available. If the selected
+native board already has an exported image, the menu offers to install it
+or rebuild from source.
 
-For host regression tests and the offline graphical simulator, install Clang,
-CMake 3.20+ and SDL2, then run:
+1. Choose **Meshtastic** or **MeshCore** and the exact board in the numbered
+   list. Check the PCB revision, display and radio module. USB identifies a
+   serial adapter and cannot reliably identify those parts.
+2. The installer creates a local Python environment, downloads PlatformIO and
+   builds from this checkout. Allow 15–30 minutes for a first native build.
+   Multiple board builds used about 12 GB of local tools and caches on macOS.
+   MeshCore P4 targets also require Make, the ESP-IDF host prerequisites
+   and several GB for the SDK.
+3. Pick the USB port after the build. Check the summary and type `FLASH`.
+   Press Return to cancel. If no port appears, check the cable and put the
+   device into its USB bootloader mode before retrying.
+
+Use `python3 scripts/install.py --list` to see the choices or
+`python3 scripts/install.py --build-only` to build without opening a port.
+**Tanmatsu** uses the app store in its launcher. Never flash standalone firmware
+over the launcher. See the [AppFS guide](TANMATSU_SIDELOAD.md).
+
+## Native Meshtastic support
+
+| Device | Build selector | Current scope |
+|---|---|---|
+| LilyGo T-Deck / Plus | `t-deck` | Shared display, keyboard and radio. Plus is unverified, GPS defaults to absent |
+| LilyGo T-LoRa Pager | `pager` | Experimental. 480×222 ST7796, TCA8418 keyboard and wheel. The native radio variant probes the radio module. |
+| Elecrow ThinkNode M9 | `m9` | Development. ST7789 and keyboard controllers at 0x6c or 0x6d |
+| Heltec V4 + TFT | `heltec-v4` | Development. ST7789 and CHSC6x on dedicated touch I²C |
+| Heltec V4-R8 + Expansion Kit V2 | `heltec-r8` | Development. Different display pins and touch on shared I²C |
+| RAK WisMesh Tap V2 | `rak-tap-v2` | Development. 16 MB RAK3312 only, ST7789 and FT5x06 touch |
+
+The new ports need physical testing. Verify boot, display orientation, input,
+power management, storage and radio operation before relying on a device.
+Pager motion sensing, audio, charge controls and SD profile migration are outside this port.
+The T-Deck Pro and Max, Wio Tracker L2,
+Attaky, SenseCAP, CrowPanel, T-Display P4 and Tanmatsu have no dedicated native
+WadaMesh target yet. Use the [MeshCore matrix](DEVICES.md) for their existing
+install options. The upstream web flasher distributes MeshCore builds.
+
+### Build without installing
 
 ```sh
-python3 scripts/meshtastic.py test
-python3 scripts/meshtastic.py sim-test
-# Optional: launch the built simulator yourself
-desktop/build/wadamesh-meshtastic-sim
+python3 scripts/install.py --meshtastic pager --build-only
 ```
 
-The simulator compiles the shared UI and native adapter with a deterministic
-local radio fixture. It does not execute native radio routing or cryptography
-and opens no serial, Bluetooth or TCP connection. Hardware/RF validation remains
-required. The native target currently covers the T-Deck; the board statuses below
-refer to the original MeshCore backend.
+Replace `pager` with any selector above. Omit `--build-only` to choose a USB port.
+For an existing PlatformIO Core 6.2+ setup, the lower-level command is
+`python3 scripts/meshtastic.py build --board pager --pio-python /path/to/python`.
+The wrapper prepares the [locked firmware](meshtastic/lock.json) in a detached
+worktree. It links the shared UI, native adapter and [additional board
+environments](meshtastic/targets.ini) into that worktree. Find the factory image and its build record under
+`out/meshtastic/<selector>/`. Use the guided installer if your global PlatformIO
+installation is older than 6.2. The hybrid build can invoke that copy even
+when you specify a different Python.
+
+### Install a previously built image
+
+For example, after building the Pager once, plug it in and run
+`./install.command --meshtastic pager --flash-built`. This skips compilation,
+checks the local image against the board and SHA-256 in its build record,
+then asks for the USB port and `FLASH`. It uses the saved build even if you have
+changed the source since then. Only use files from a trusted source. A checksum
+can catch a mix-up or damaged download and does not establish who made the image.
+
+After building all six native targets, `python3 scripts/package_installer.py`
+checks every image and creates `out/WadaMesh-Meshtastic.zip` for local use.
+
+### Build downloads on GitHub
+
+Once this branch is on GitHub, open **Actions → Build WadaMesh for Meshtastic
+→ Run workflow**. Each successful firmware job provides a board-specific
+factory image and build record. Extract the archive directly into
+`out/meshtastic/<selector>/` for `--flash-built`. The workflow also runs the simulator tests.
+It does not publish a release or change the upstream flasher.
+
+### Run the offline simulator
+
+| T-LoRa Pager · LoRa settings | ThinkNode M9 · Contacts |
+|---|---|
+| ![Pager simulator with Region focused](assets/meshtastic-pager-lora.png) | ![M9 simulator showing local fixture contacts](assets/meshtastic-m9-contacts.png) |
+
+Install Clang, CMake 3.20+ and SDL2. The simulator fetches its build dependencies
+on first use. No USB device or firmware build is required. Run
+`./install.command --simulate` to pick from the 18 profiles, or use a direct
+command below.
+
+```sh
+python3 scripts/meshtastic.py sim-test --board pager
+python3 scripts/meshtastic.py sim --board pager
+```
+
+Press **S** for Settings, **Down** twice to turn the wheel, then **Right** to
+click it and open LoRa. **Left** or **Esc** holds the wheel for Back.
+The Pager test checks this route, the four-node fixture and the 480×222 canvas.
+
+```sh
+python3 scripts/meshtastic.py sim-test --board m9
+python3 scripts/meshtastic.py sim-test
+desktop/build/wadamesh-meshtastic-sim
+# After closing the simulator, exercise all eight other viewport sizes
+python3 desktop/tests/run_layouts.py
+```
+
+Launch `python3 scripts/meshtastic.py sim --board m9` for the M9. Use **F1** for
+Message, **F2** for Home, **F3** for Map, **F4** for Control Center and **Esc**
+for Back. The test presses Message twice to reach Contacts, then returns Home.
+The default simulator tests the T-Deck. The layout suite checks the settings
+flow at the logical display sizes used by the wider device list. It does not
+emulate each board’s peripherals. The local radio fixture exercises the shared
+UI and native adapter without real RF, routing or cryptography.
+
+For a specific screen layout run `python3 scripts/meshtastic.py sim --board crowpanel-101`.
+Each profile keeps separate local data. The native selectors above work here too.
+Additional layout names are `t-deck-plus`, `t-deck-pro`, `t-deck-max`,
+`wio-l2`, `attaky`, `crowpanel-35`, `crowpanel-50`, `crowpanel-101`, `sensecap`,
+`tanmatsu`, `tdisplay-amoled` and `tdisplay-lcd`. A layout alone cannot be flashed.
 
 ## MeshCore builds
 
@@ -64,7 +164,7 @@ pio run -e LilyGo_TDeck_companion_radio_touch
 pio run -e heltec_v4_tft_companion_radio_usb_tcp_touch
 ```
 
-## Boards
+## MeshCore boards
 
 See **[DEVICES.md](DEVICES.md)** for the full support matrix, install paths and
 per-board status.
@@ -81,7 +181,7 @@ per-board status.
 - Elecrow CrowPanel Advanced 10.1 (ESP32-P4): built from `crowpanel_p4_101/` (ESP-IDF), one image per board revision with `WADA_CP_REV=1.0|1.1|1.2` (experimental, not yet tested on hardware; requires an SX1262 in the wireless slot)
 - Attaky Mesh Series: env `attaky_mesh_series_companion_radio_touch` (beta)
 - Elecrow CrowPanel Advance 3.5: env `crowpanel_35_companion_radio_touch` (beta, hardware validation pending; requires an SX1262 in the expansion slot)
-- Elecrow CrowPanel Advance 5.0: env `crowpanel_50_companion_radio_touch` (beta, hardware validation pending; requires an SX1262 in the wireless slot and the DIP switch set to it)
+- Elecrow CrowPanel Advance 5.0: env `crowpanel_50_companion_radio_touch` (beta, V1.1+; requires an SX1262 in the wireless slot and the DIP switch set to it)
 
 ## Architecture
 

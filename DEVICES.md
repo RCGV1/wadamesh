@@ -1,4 +1,8 @@
-# Supported devices
+# MeshCore devices
+
+For this fork’s **native Meshtastic** targets and USB installer, see the
+[README](README.md#native-meshtastic-support). The channels and links below
+apply to MeshCore.
 
 Current hardware support, install paths and maturity. "Stable" means the board
 ships on the stable release channel; "Beta" means it is new and lives on the

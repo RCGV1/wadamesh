@@ -3679,7 +3679,7 @@ static bool           s_tb_nav         = false;
 static lv_indev_drv_t s_nav_keypad_drv;
 #endif
 
-#if defined(HAS_THINKNODE_M9) || (defined(WADA_WEB) && defined(HAS_M9_KEYBOARD))   // (or the host's M9 flavour)
+#if defined(HAS_THINKNODE_M9) || defined(HAS_M9_KEYBOARD)   // (or the host's M9 flavour)
 // Keyboard-only device (no touch, no trackball): nav is always on, same as Tanmatsu above.
 // Unlike Tanmatsu (which registers its KEYPAD indev as the PRIMARY one, driven by navPump()
 // reading bsp-input), the M9 takes the CAP_KEYPAD_NAV "secondary indev" path the T-Deck's
@@ -3691,7 +3691,7 @@ static bool           s_tb_nav         = false;  // no trackball — read by the
 static lv_indev_drv_t s_nav_keypad_drv;
 #endif
 
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
 // Keyboard navigation (#591): the T-Deck's programmable letter nav on the Pager's
 // keyboard. Unlike the T-Deck this never gates the focus group (the wheel always
 // drives it); it only decides whether the navigation letters move the highlight.
@@ -6409,7 +6409,7 @@ static bool      s_nav_want_tabbar = false;    // after switching tabs from the 
 static lv_obj_t* s_nav_styled   = nullptr;     // obj currently wearing the focus highlight
 static bool      navIsStoreTab(lv_obj_t* o);
 static lv_obj_t* navStoreRowFor(lv_obj_t* o);
-#if defined(HAS_TANMATSU) || defined(TLORA_PAGER)
+#if defined(HAS_TANMATSU) || CAP_PAGER_UI
 static bool      s_nav_show     = true;        // keyboard-only device: focus highlight is always visible
 #else
 static bool      s_nav_show     = false;       // T-Deck: focus-visible — paint only while keyboard-navigating (hidden after a touch/click)
@@ -6639,7 +6639,7 @@ static void navTipFocusMoved(lv_obj_t* f) {
   lv_timer_resume(s_nav_tip_timer);
 }
 
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
 // Scroll the containers that hold this page's stops back to their top: the
 // ancestors of every nav stop, up to (not including) the screen/layer. Only the
 // focus scope moves; other tabs' lists and anything without a stop stay put.
@@ -6693,7 +6693,7 @@ static void navFocusCb(lv_group_t* g) {
   if (!s_nav_suppress_scroll) {
     lv_obj_t* scroll_target = navStoreRowFor(f);
     lv_obj_scroll_to_view_recursive(scroll_target ? scroll_target : f, LV_ANIM_OFF);
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
     // Turning back to the first stop of a page or popup brings back its top. A
     // popup's first stop is often its X in a fixed header, outside the body that
     // scrolled down with the later stops: focusing it moved nothing, and whatever
@@ -6720,7 +6720,7 @@ static void navHideFocus() {
 
 // ---- Keyboard-nav tab hotkeys (programmable; default E/R/T/U/I) ----
 static uint8_t     s_nav_keys[5]       =
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
   { 'm','c','h','a','s' };   // Pager: its long-standing tab mnemonics, printed on the bar, now remappable (#591)
 #else
   { 'e','r','t','u','i' };   // per main tab [chat,contacts,home,map,settings]; loaded from prefs at boot
@@ -6728,7 +6728,7 @@ static uint8_t     s_nav_keys[5]       =
 static uint8_t     s_dir_keys[8]       =
 #if defined(HAS_TANMATSU)
   { 'w','x','a','d','s', 0, 'f','v' };  // Tanmatsu control keys: up,down,left,right,select,(no back — Esc/F-key),scroll-up,scroll-down
-#elif defined(TLORA_PAGER)
+#elif CAP_PAGER_UI
   // Pager (#591): I/K/J/L move, U/O scroll. Select and Back stay on Enter and
   // Backspace-hold (or the wheel's click / long-press), so those slots start empty.
   // Clear of the Pager's fixed letters: M/C/H/A/S tabs, Q/E slider, W/A/X/D map pan.
@@ -9703,7 +9703,7 @@ struct ActItem {
   const char* label;     // already translated
   void (*fn)();          // run after the sheet closes
   bool danger;
-  lv_obj_t* (*glyph)(lv_obj_t*) = nullptr;
+  lv_obj_t* (*glyph)(lv_obj_t*);  // Omitted aggregate members are zero-initialized in C++11.
 };
 static lv_obj_t* s_actlist_root = nullptr;
 static ActItem   s_actlist_items[16];
@@ -11071,7 +11071,7 @@ static void accentAltCb(lv_event_t* e) {
 // keystroke / a pick / hiding the keyboard.
 static lv_obj_t* s_accbox    = nullptr;
 static lv_obj_t* s_accbox_ta = nullptr;   // the field the box edits
-#if defined(TLORA_PAGER) || defined(HAS_M9_KEYBOARD)
+#if CAP_PAGER_UI || defined(HAS_M9_KEYBOARD)
 // No touch on these boards, and the cells below are NAV_SKIP_FLAG (excluded from
 // the normal keyboard/encoder focus group by design, since touch boards pick
 // them by tap) -- without this, the box is completely unreachable here. Fn
@@ -11092,12 +11092,12 @@ static void accentBoxHide() {
   // is_valid: a screen/layer clean can delete the box without passing through here.
   if (s_accbox) { if (lv_obj_is_valid(s_accbox)) lv_obj_del(s_accbox); s_accbox = nullptr; }
   s_accbox_ta = nullptr;
-#if defined(TLORA_PAGER) || defined(HAS_M9_KEYBOARD)
+#if CAP_PAGER_UI || defined(HAS_M9_KEYBOARD)
   s_accentnav_active = false;
   s_accbox_cell_n = 0;
 #endif
 }
-#if defined(TLORA_PAGER) || defined(HAS_M9_KEYBOARD)
+#if CAP_PAGER_UI || defined(HAS_M9_KEYBOARD)
 static void accentNavRestyle() {
   for (uint8_t i = 0; i < s_accbox_cell_n; ++i) {
     if (!s_accbox_cells[i]) continue;
@@ -11153,7 +11153,7 @@ static void accentBoxMaybeShow() {
   s_accbox_ta = ta;
   lv_obj_remove_event_cb(ta, accentBoxTaDeleteCb);   // at most one hook per field
   lv_obj_add_event_cb(ta, accentBoxTaDeleteCb, LV_EVENT_DELETE, nullptr);
-#if defined(TLORA_PAGER) || defined(HAS_M9_KEYBOARD)
+#if CAP_PAGER_UI || defined(HAS_M9_KEYBOARD)
   s_accentnav_active = false;   // fresh box -> Fn+Space (re-)arms nav mode
   s_accentnav_idx = 0;
   s_accbox_cell_n = set->n < kAccentNavMax ? set->n : (uint8_t)kAccentNavMax;
@@ -11180,7 +11180,7 @@ static void accentBoxMaybeShow() {
     lv_obj_set_style_bg_color(c, lv_color_hex(COLOR_ACCENT_SURFACE), LV_PART_MAIN);
     lv_obj_set_style_bg_color(c, lv_color_hex(COLOR_ACCENT), LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_add_event_cb(c, accentBoxCellCb, LV_EVENT_CLICKED, (void*)set->v[i]);
-#if defined(TLORA_PAGER) || defined(HAS_M9_KEYBOARD)
+#if CAP_PAGER_UI || defined(HAS_M9_KEYBOARD)
     if (i < kAccentNavMax) s_accbox_cells[i] = c;
 #endif
     lv_obj_t* l = lv_label_create(c);
@@ -37457,7 +37457,17 @@ static int wifiScanWatchdogSafe(uint32_t cap_ms, uint16_t per_chan_ms = 300) {
 //
 // These ids are the release artifact names minus the "wadamesh-" prefix, and the
 // report service validates them against the bins actually published for the tag.
-#if defined(HAS_TDECK_GT911)
+#if defined(WADA_PAGER)
+#define WADA_BOARD_ID "meshtastic-pager"
+#elif defined(WADA_M9)
+#define WADA_BOARD_ID "meshtastic-m9"
+#elif defined(WADA_RAK)
+#define WADA_BOARD_ID "meshtastic-rak-tap-v2"
+#elif defined(WADA_HELTEC) && defined(HELTEC_V4_R8_TFT)
+#define WADA_BOARD_ID "meshtastic-heltec-r8"
+#elif defined(WADA_HELTEC)
+#define WADA_BOARD_ID "meshtastic-heltec-v4"
+#elif defined(HAS_TDECK_GT911)
 #define WADA_BOARD_ID "tdeck"
 #elif defined(HAS_TDECK_MAX)              // must precede the Pro: the Max env defines both
 #define WADA_BOARD_ID "tdeck-max"
@@ -42262,7 +42272,7 @@ static void mapCanvasEventCb(lv_event_t* e) {
   refreshMapInfoLabel();
 }
 
-#if defined(HAS_TANMATSU) || defined(TLORA_PAGER) || defined(HAS_M9_KEYBOARD)
+#if defined(HAS_TANMATSU) || CAP_PAGER_UI || defined(HAS_M9_KEYBOARD)
 // Keyboard pan (Ctrl+Arrow on Tanmatsu / WAXD on the pager / the M9's Map-key
 // pan mode, all on the Map tab). Mirrors the drag-release math in
 // mapCanvasEventCb: synthesize a pixel delta of ~1/4 the visible span in the
@@ -42368,7 +42378,7 @@ static void mapZoomValFlash() {
   if (s_map_zoomval_hide) lv_timer_set_repeat_count(s_map_zoomval_hide, 1);
 }
 
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
 // Zooming on the Pager: every detent used to run a full renderMapTiles() (SD read
 // + JPEG decode of every visible tile, with the old tiles thrown away first), so
 // turning the knob a few clicks stalled the UI for seconds and flashed black.
@@ -42448,7 +42458,7 @@ static void mapZoomStep(bool zoom_in) {
   const uint8_t want = zoom_in ? (uint8_t)(s_map_zoom + 1) : (uint8_t)(s_map_zoom - 1);
 #endif
   s_map_zoom = want;
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
   mapZoomDeferred();   // preview now, render once the zooming stops
 #else
 #if defined(ESP32)
@@ -42576,7 +42586,7 @@ static void mapZoomControlsApply() {
   // the column's last button reached down over it ("7 on map" behind the follow
   // button). Move the label left of the column only when they would meet, so
   // the taller panels keep it in the corner.
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
   if (s_map_count_lbl) {
     lv_obj_t* parent = lv_obj_get_parent(s_map_count_lbl);
     lv_obj_update_layout(s_map_count_lbl);
@@ -46720,7 +46730,7 @@ static void chatVirtFreeOffsets() {
   if (s_chat_virt.day_sep_y) { heap_caps_free(s_chat_virt.day_sep_y); s_chat_virt.day_sep_y = nullptr; }
 }
 
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
 // Encoder-nav focus survival across the virtualized re-render. The render
 // deletes and recreates every bubble row, so a row pointer cannot preserve
 // focus across the rebuild. The pending logical index below is the message the
@@ -46746,7 +46756,7 @@ static uint32_t s_m9_chat_focus_ms = 0;
 static void chatVirtReset(LvChatPanel* p) {
   chatVirtCancelRenderTimer();
   (void)p;
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
   s_pager_chat_focus_i = -1;
 #endif
 #if defined(HAS_M9_KEYBOARD)
@@ -48705,7 +48715,7 @@ static void chatVirtRenderWindow(LvChatPanel* p, lv_coord_t scroll_y, lv_coord_t
   // Rows are recreated, so remember them by logical index; header/composer
   // controls survive the rebuild and can be retained by pointer.
   int refocus_i = -1;
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
   // An explicit pending target from the Pager encoder edge clamp wins.
   refocus_i = s_pager_chat_focus_i;
 #elif defined(HAS_M9_KEYBOARD)
@@ -48768,7 +48778,7 @@ static void chatVirtRenderWindow(LvChatPanel* p, lv_coord_t scroll_y, lv_coord_t
         break;
       }
     }
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
     s_pager_chat_focus_i = -1;   // consumed (whether or not the row was found)
 #elif defined(HAS_M9_KEYBOARD)
     s_m9_chat_focus_i = -1;
@@ -54746,6 +54756,50 @@ static void buildBackupsSettings() {
   }
 }
 
+// Physical M9 keys also use the popup stack when external keyboards are disabled.
+#if CAP_KEYPAD_NAV && (CAP_EXT_KEYBOARD || defined(HAS_M9_KEYBOARD))
+static bool popupRegistryAnyOver();   // the popup registry at EOF
+static uint32_t s_m9_home_last_ms = 0;        // last HOME press, for double-press → launcher settings
+static bool     s_m9_home_prev_drawer = false; // drawer state before that press
+static bool m9LockedHomeDrawerFrontmost() {
+#if defined(HAS_THINKNODE_M9)
+  lv_obj_t* top = lv_layer_top();
+  return getActiveTab() == HOME_TAB_INDEX &&
+         s_home_is_drawer && touchPrefsGetHomeKeyKeepsDrawer() &&
+         s_home_drawer_mode && s_appdrawer_root &&
+         navTopHasVisibleChild(top) && navTopFrontmostChild(top) == s_appdrawer_root;
+#else
+  return false;
+#endif
+}
+
+#if defined(HAS_M9_KEYBOARD)
+// Function-row shortcuts are lateral navigation, not a request to leave a
+// locked app-drawer Home root. The drawer is the registry's PF_BASE final row;
+// generic popup dismissal closes it and flips s_home_drawer_mode false, so Back
+// later exposes the widgets. Preserve that base while dismissing anything above
+// it. Elsewhere, retain the ordinary all-popup cleanup and blocker semantics.
+static bool m9DismissShortcutPopups() {
+  const bool preserve_drawer = getActiveTab() == HOME_TAB_INDEX &&
+      s_home_is_drawer && touchPrefsGetHomeKeyKeepsDrawer() &&
+      s_home_drawer_mode && s_appdrawer_root;
+  if (preserve_drawer) {
+    for (int i = 0; i < 8; ++i) {
+      const int result = popupRegistryDismissTopAboveAppDrawer();
+      if (result < 0) return false;
+      if (result == 0) return true;
+    }
+    return popupRegistryDismissTopAboveAppDrawer() == 0;
+  }
+  for (int i = 0; i < 8 && anyPopupOpen(); ++i) {
+    if (!hwKeyDismissTopPopup()) break;
+  }
+  return !anyPopupOpen();
+}
+#endif
+
+#endif
+
 #if CAP_EXT_KEYBOARD
 // ---- External keyboards (Bluetooth, CardKB, P4 clip-on): shared helpers -------
 #if CAP_KEYBOARD && !(defined(HAS_TDECK_KEYBOARD) || defined(HAS_PAGER_KEYBOARD) || defined(HAS_M9_KEYBOARD))
@@ -54843,7 +54897,6 @@ static bool bleKbdEmojiKey(int key) {
 
 #if CAP_KEYPAD_NAV
 static void openControlCenter();   // defined in the control-center section below
-static bool popupRegistryAnyOver();   // the popup registry at EOF
 
 // Jump to a main tab from the keyboard; the Home key on Home toggles the app
 // drawer, as tapping Home does.
@@ -54868,45 +54921,6 @@ static bool bleKbdTabHotkey(int cp) {
   bleKbdGoToTab(tab);
   return true;
 }
-
-static uint32_t s_m9_home_last_ms = 0;        // last HOME press, for double-press → launcher settings
-static bool     s_m9_home_prev_drawer = false; // drawer state before that press
-static bool m9LockedHomeDrawerFrontmost() {
-#if defined(HAS_THINKNODE_M9)
-  lv_obj_t* top = lv_layer_top();
-  return getActiveTab() == HOME_TAB_INDEX &&
-         s_home_is_drawer && touchPrefsGetHomeKeyKeepsDrawer() &&
-         s_home_drawer_mode && s_appdrawer_root &&
-         navTopHasVisibleChild(top) && navTopFrontmostChild(top) == s_appdrawer_root;
-#else
-  return false;
-#endif
-}
-
-#if defined(HAS_M9_KEYBOARD)
-// Function-row shortcuts are lateral navigation, not a request to leave a
-// locked app-drawer Home root. The drawer is the registry's PF_BASE final row;
-// generic popup dismissal closes it and flips s_home_drawer_mode false, so Back
-// later exposes the widgets. Preserve that base while dismissing anything above
-// it. Elsewhere, retain the ordinary all-popup cleanup and blocker semantics.
-static bool m9DismissShortcutPopups() {
-  const bool preserve_drawer = getActiveTab() == HOME_TAB_INDEX &&
-      s_home_is_drawer && touchPrefsGetHomeKeyKeepsDrawer() &&
-      s_home_drawer_mode && s_appdrawer_root;
-  if (preserve_drawer) {
-    for (int i = 0; i < 8; ++i) {
-      const int result = popupRegistryDismissTopAboveAppDrawer();
-      if (result < 0) return false;
-      if (result == 0) return true;
-    }
-    return popupRegistryDismissTopAboveAppDrawer() == 0;
-  }
-  for (int i = 0; i < 8 && anyPopupOpen(); ++i) {
-    if (!hwKeyDismissTopPopup()) break;
-  }
-  return !anyPopupOpen();
-}
-#endif
 
 // Esc is the back button: one press, one layer, innermost first. The M9 Back
 // key's order, without its map-pan and screen-history rungs, and with the
@@ -55869,14 +55883,14 @@ if (g_lv.task && g_lv.task->isManualLock()) {
     if (g_lv.keyboard) lv_keyboard_set_textarea(g_lv.keyboard, nullptr);
     ta_focused = nullptr;
   }
-#if CAP_KEYPAD_NAV && !defined(TLORA_PAGER)
+#if CAP_KEYPAD_NAV && !CAP_PAGER_UI
   // Edit mode (keyboard-nav ON only): a focused field becomes the typing target after
   // select/Enter (below) — until then `ta` is null so the nav keys navigate. With
   // keyboard-nav OFF there is no navigation to protect (and no nav group to set the edit
   // flag), so a focused field always types directly — otherwise typing breaks entirely.
   // (Excludes the pager: it has no s_kbd_nav concept — see its own arm below.)
   lv_obj_t* ta = (ta_focused && (!s_kbd_nav || s_nav_ta_editing)) ? ta_focused : nullptr;
-#elif defined(TLORA_PAGER)
+#elif CAP_PAGER_UI
   // showKb() binds the composer to g_lv.keyboard as soon as a chat panel
   // opens and leaves it bound even after nav focus moves to another widget
   // in the same panel (e.g. the quick-reply/emoji icon) -- treating "a field
@@ -56050,7 +56064,7 @@ if (g_lv.task && g_lv.task->isManualLock()) {
       return;
     }
 #endif
-#if CAP_TRACKBALL || defined(HAS_TDECK_PRO)
+#if CAP_TRACKBALL || defined(HAS_TDECK_PRO) || defined(WADA_PAGER)
     // Physical-keyboard navigation: with no text field focused, the WASDZ cluster
     // moves focus through s_nav_group — W up, Z down, A left, D right, S select,
     // Q back — and the programmable tab hotkeys (default E/R/T/U/I) jump straight to
@@ -56058,7 +56072,7 @@ if (g_lv.task && g_lv.task->isManualLock()) {
     // navMaybeRebuild() (in the loop) keeps the focus group synced to the screen.
     if (s_kbd_nav) {
       const int act =
-#if defined(HAS_TDECK_PRO)
+#if defined(HAS_TDECK_PRO) || defined(WADA_PAGER)
           (key == '\r' || key == '\n') ? 4 :
 #endif
           navDirForKey(key);   // 0-7 = directions/select/back/scroll (programmable), or -1
@@ -56152,7 +56166,7 @@ if (g_lv.task && g_lv.task->isManualLock()) {
     // Printable input falls through to the textarea and re-filters the list.
   }
 #endif
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
   if (s_accentnav_active) {
     if (key == 0x08 || key == 0x7F) { accentBoxHide(); return; }
     if (key == 0x0D)                { accentNavConfirm(); return; }
@@ -56244,7 +56258,7 @@ if (g_lv.task && g_lv.task->isManualLock()) {
       if (g_lv.task) g_lv.task->noteUserInput();
       return;
     }
-#if defined(HAS_TDECK_GT911) || defined(HAS_TDECK_PRO) || defined(TLORA_PAGER) || defined(HAS_M9_KEYBOARD)
+#if defined(HAS_TDECK_GT911) || defined(HAS_TDECK_PRO) || CAP_PAGER_UI || defined(HAS_M9_KEYBOARD)
     if (s_editor_ta && ta == s_editor_ta) {
       lv_textarea_add_char(ta, '\n');   // multiline editor: Enter inserts a newline
     } else if (cmdLineEnter()) {
@@ -56288,7 +56302,7 @@ if (g_lv.task && g_lv.task->isManualLock()) {
 #endif
       }
     } else {
-#if CAP_KEYPAD_NAV && !defined(TLORA_PAGER)
+#if CAP_KEYPAD_NAV && !CAP_PAGER_UI
       // Keyboard/d-pad nav: Enter in a generic field ADVANCES rather than submits — with
       // multiple fields on one page (e.g. the wizard's Wi-Fi step: SSID + password) there's
       // no single "the field" to submit from, so Enter walks the focus group forward one
@@ -56340,7 +56354,7 @@ static lv_obj_t* bleKbdEditingTa() {
   if (!g_lv.keyboard) return nullptr;
   lv_obj_t* ta = lv_keyboard_get_textarea(g_lv.keyboard);
   if (!ta || !lv_obj_is_valid(ta)) return nullptr;
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
   // The Pager edits a field only while the focus is on it (handleHwKey's rule).
   if (!s_nav_group || lv_group_get_focused(s_nav_group) != ta) return nullptr;
 #elif CAP_KEYPAD_NAV
@@ -56364,7 +56378,7 @@ static void bleKbdNavMove(int dir) {
 // the one that was tapped), never one the highlight has since moved away from.
 static lv_obj_t* bleKbdFieldForTyping() {
   if (lv_obj_t* ta = bleKbdEditingTa()) return ta;
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
   return nullptr;   // focus decides on the Pager: move it onto the field to type
 #elif CAP_KEYPAD_NAV
   if (!g_lv.keyboard) return nullptr;
@@ -58320,23 +58334,34 @@ static void applyBrightness(uint8_t pct) {
   display.setBrightness((uint8_t)((uint32_t)pct * 255u / 100u));
 #endif
 }
-#elif defined(PIN_TFT_LEDA_CTL) && (PIN_TFT_LEDA_CTL >= 0)
+#elif defined(PIN_TFT_LEDA_CTL) && (PIN_TFT_LEDA_CTL >= 0) && !defined(WADA_PAGER)
 #define HAS_BACKLIGHT_PWM 1
 #define HAS_CC_BRIGHTNESS 1
 static uint8_t s_brightness_pct = 100;
 static bool    s_bl_pwm_ready   = false;
 constexpr int  kBlPwmChannel    = 6;
+static void writeBacklightDuty(uint32_t duty) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWriteChannel(kBlPwmChannel, duty);
+#else
+  ledcWrite(kBlPwmChannel, duty);
+#endif
+}
 
 static void applyBrightness(uint8_t pct) {
   if (pct < 5)   pct = 5;
   if (pct > 100) pct = 100;
   s_brightness_pct = pct;
   if (!s_bl_pwm_ready) {
-    ledcAttachChannel(PIN_TFT_LEDA_CTL, 20000, 8, kBlPwmChannel);              // 20 kHz, 8-bit
-    // Channel attached above.  // takes the pin over from the display's digitalWrite
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    if (!ledcAttachChannel(PIN_TFT_LEDA_CTL, 20000, 8, kBlPwmChannel)) return;
+#else
+    ledcSetup(kBlPwmChannel, 20000, 8);
+    ledcAttachPin(PIN_TFT_LEDA_CTL, kBlPwmChannel);
+#endif
     s_bl_pwm_ready = true;
   }
-  ledcWriteChannel(kBlPwmChannel, (uint32_t)pct * 255u / 100u);
+  writeBacklightDuty((uint32_t)pct * 255u / 100u);
 }
 #elif defined(HAS_TANMATSU)
 // Tanmatsu: backlights + audio go through the bsp — the CH32 coprocessor (screen +
@@ -79415,8 +79440,8 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
 #endif
 #elif (defined(HAS_TDECK_GT911) && !defined(HAS_TDECK_PRO)) || defined(HAS_THINKNODE_M9) || \
       defined(ATTAKY_MESH_SERIES) || defined(HAS_RAK_TAP_V2) || defined(HAS_WIO_TRACKER_L2) || \
-      defined(HAS_CROWPANEL_35) || defined(TLORA_PAGER)
-#if defined(HAS_CROWPANEL_35) || defined(TLORA_PAGER)
+      defined(HAS_CROWPANEL_35) || CAP_PAGER_UI
+#if defined(HAS_CROWPANEL_35) || CAP_PAGER_UI
       const int draw_band_w = 480;
 #else
       const int draw_band_w = 320;
@@ -79524,13 +79549,13 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
     // default rotation is 270 -> we run the UI landscape (logical 800x480) via LVGL sw-rotate.
     s_ui_rotation = LV_DISP_ROT_270;
 #endif
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
     // Panel is native 222x480 portrait; the pager has no touch to reorient with,
     // so always run landscape via hardware MADCTL rotation (ROT_270 -> panel
     // rotation 3, same mapping the boot wordmark already uses).
     s_ui_rotation = LV_DISP_ROT_270;
 #endif
-#if defined(HAS_THINKNODE_M9)
+#if defined(HAS_THINKNODE_M9) || (defined(WADA_M9) && !defined(WADA_WEB))
     // M9 is landscape in hardware: boot DISPLAY_ROTATION=1 verified upright on
     // the tester's unit (bring-up #6). Without this override the portrait
     // default rendered LVGL at 240x320 into the 320x240 panel window — content
@@ -79542,7 +79567,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
   #if defined(HAS_TDECK_PRO)
     s_ui_rotation = LV_DISP_ROT_NONE;   // native portrait e-paper surface
   #endif
-#if defined(HAS_RAK_TAP_V2)
+#if defined(HAS_RAK_TAP_V2) || defined(WADA_RAK)
     // RAK Tap V2 panel is rotated 270° in hardware (DISPLAY_ROTATION=3); the UI
     // must match so LVGL renders the full 320x240 landscape surface.
     s_ui_rotation = LV_DISP_ROT_270;
@@ -79673,7 +79698,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
     g_lv.disp_drv.hor_res  = 284;
     g_lv.disp_drv.ver_res  = 616;
   #endif
-#elif defined(TLORA_PAGER)
+#elif CAP_PAGER_UI
     // The normal Pager UI is fixed landscape. Remote mode may rotate its virtual
     // display for the browser without changing the physical placeholder panel.
     g_lv.disp_drv.hor_res  = (s_remote_mode && !s_remote_landscape) ? 222 : 480;
@@ -79829,7 +79854,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
     // nullptr, and creating a child of nullptr was the boot-loop cause.
     buildGlobalStatusBar();
 
-#if defined(HAS_TANMATSU) || defined(TLORA_PAGER)
+#if defined(HAS_TANMATSU) || CAP_PAGER_UI
     // No touchscreen: drive the UI with a KEYPAD indev, with a focus group
     // navMaybeRebuild() repopulates per screen. Tanmatsu feeds it from badge-bsp
     // keys (navPump, below); the pager feeds it from its own keyboard/encoder
@@ -79846,7 +79871,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
 #if defined(HAS_TANMATSU)
     bsp_input_get_queue(&s_nav_queue);
 #endif
-#if defined(TLORA_PAGER)
+#if CAP_PAGER_UI
     // Keyboard navigation (#591): on/off plus the programmable tab and navigation keys.
     s_kbd_nav = touchPrefsGetKbdNav();
     for (int i = 0; i < 5; i++) { uint8_t k = touchPrefsGetNavKey(i);    if (k) s_nav_keys[i] = k; }
@@ -79894,7 +79919,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
     lv_indev_drv_register(&s_web_indev_drv);
 #endif
 
-#if CAP_KEYPAD_NAV && !defined(HAS_TANMATSU) && !defined(TLORA_PAGER)
+#if CAP_KEYPAD_NAV && !defined(HAS_TANMATSU) && !CAP_PAGER_UI
     // Second indev for the keyboard/d-pad nav: a KEYPAD indev + focus group.
     // On the T-Deck it's optional (touchPrefsGetKbdNav()) since touch is the
     // primary input; on the M9 (no touch at all) it's always driven — see
@@ -81095,7 +81120,11 @@ static void maxSleepBannerShow(bool show) {
  * Panel RAM survives SLPIN, so wake is near-instant and the previous image is
  * still on the glass when the LED lights back up — no partial re-render. */
 static inline void touchScreenBacklight(bool on) {
-#if defined(TLORA_PAGER)
+#if (defined(WADA_PAGER) || defined(WADA_M9)) && !defined(WADA_WEB)
+  // AW9364 enables at full brightness on a rising edge. Never drive it with PWM.
+  if (on) display.turnOn();
+  else display.turnOff();
+#elif defined(TLORA_PAGER)
   // Also has TFT_BL defined (=-1, disabling TFT_eSPI's own backlight pin
   // support), which would otherwise fall into the #elif defined(TFT_BL) branch
   // below and digitalWrite a "-1" pin -- must come first. Screen-off is the
@@ -81142,7 +81171,7 @@ static inline void touchScreenBacklight(bool on) {
   // the PWM duty directly: 0 = off, saved brightness = on.
   if (!s_bl_pwm_ready) applyBrightness(s_brightness_pct);   // ensure LEDC is attached
   if (on) touchPanelSleep(false);   // wake the panel BEFORE lighting it (old frame intact)
-  ledcWriteChannel(kBlPwmChannel, on ? ((uint32_t)s_brightness_pct * 255u / 100u) : 0u);
+  writeBacklightDuty(on ? ((uint32_t)s_brightness_pct * 255u / 100u) : 0u);
   if (!on) touchPanelSleep(true);   // then stop the panel driving the crystals (anti burn-in)
 #if defined(HELTEC_LORA_V4_R8)
   // Dark screen: throttle the CHSC6x poll task (8 ms -> 50 ms) — its blocking
@@ -85803,7 +85832,7 @@ void UITask::loop() {
 #if defined(HAS_TANMATSU)
   navMaybeRebuild();   // keep the keyboard-nav focus group in sync with the visible screen
   navPump();           // drain bsp keys: queue focus moves, type straight into focused fields
-#elif defined(TLORA_PAGER)
+#elif CAP_PAGER_UI
   // No touch fallback here either (like Tanmatsu) -- nav is always on, just fed
   // from the keyboard/encoder drain above instead of a bsp queue.
   navMaybeRebuild();

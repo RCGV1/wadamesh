@@ -1,0 +1,15 @@
+wait 3600
+expect-state "node_count" "4"
+key 0x81
+wait 400
+expect-text "Channels"
+shot chats
+key 0x81
+wait 400
+expect-text "Contacts"
+shot nodes
+key 0x82
+wait 400
+expect-text "Chats"
+shot home
+quit

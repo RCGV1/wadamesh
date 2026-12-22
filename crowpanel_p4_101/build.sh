@@ -10,6 +10,15 @@
 #   ./build.sh fullclean                  # remove this revision's build tree only
 set -e
 
+# BSD sed requires a separate empty suffix. GNU sed treats it as a file.
+edit_in_place() {
+  if [ "$(uname -s)" = Darwin ]; then
+    sed -i '' "$@"
+  else
+    sed -i "$@"
+  fi
+}
+
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 CP_REV="${WADA_CP_REV:-1.2}"
@@ -84,7 +93,7 @@ IDF_ARGS=(-B "build/$P4_BUILD_TARGET" \
 migrate_panic() {
   [ -f "$1" ] || return 0
   if grep -q '^CONFIG_ESP_SYSTEM_PANIC_PRINT_HALT=y$' "$1"; then
-    sed -i '' -e 's/^CONFIG_ESP_SYSTEM_PANIC_PRINT_HALT=y$/# CONFIG_ESP_SYSTEM_PANIC_PRINT_HALT is not set/' \
+    edit_in_place -e 's/^CONFIG_ESP_SYSTEM_PANIC_PRINT_HALT=y$/# CONFIG_ESP_SYSTEM_PANIC_PRINT_HALT is not set/' \
               -e 's/^# CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT is not set$/CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y/' "$1"
     echo "[build.sh] panic now reboots instead of halting ($1)"
   fi
@@ -103,7 +112,7 @@ fi
 # input files. GCC accepts the joined -include<path> form, which cannot split.
 SODIUM_CMAKE="managed_components/espressif__libsodium/CMakeLists.txt"
 if [ -f "$SODIUM_CMAKE" ] && grep -q 'SHELL:-include' "$SODIUM_CMAKE"; then
-  sed -i '' -e 's|SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}|-include${CMAKE_CURRENT_SOURCE_DIR}|g' \
+  edit_in_place -e 's|SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}|-include${CMAKE_CURRENT_SOURCE_DIR}|g' \
              -e 's|SHELL:-include${CMAKE_CURRENT_SOURCE_DIR}|-include${CMAKE_CURRENT_SOURCE_DIR}|g' "$SODIUM_CMAKE"
   echo "[build.sh] patched libsodium forced includes (space-safe paths)"
 fi
@@ -115,7 +124,7 @@ fi
 # the P4's own managed copy. Idempotent.
 SDMMC_C="managed_components/espressif__arduino-esp32/libraries/SD_MMC/src/SD_MMC.cpp"
 if [ -f "$SDMMC_C" ] && ! grep -q 'wadamesh P4: internal pullups' "$SDMMC_C"; then
-  sed -i '' 's|sdmmc_slot_config_t slot_config = SDMMC_SLOT_CONFIG_DEFAULT();|sdmmc_slot_config_t slot_config = SDMMC_SLOT_CONFIG_DEFAULT();\n  slot_config.flags \|= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;  // wadamesh P4: internal pullups (no external ones on the SD lines)|' "$SDMMC_C"
+  edit_in_place 's|sdmmc_slot_config_t slot_config = SDMMC_SLOT_CONFIG_DEFAULT();|sdmmc_slot_config_t slot_config = SDMMC_SLOT_CONFIG_DEFAULT();\n  slot_config.flags \|= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;  // wadamesh P4: internal pullups (no external ones on the SD lines)|' "$SDMMC_C"
   echo "[build.sh] patched arduino SD_MMC.cpp (internal pull-ups on the SD slot)"
 fi
 # --- Build-time patch: a dead C6 must not spin the SDIO rx task -----------------------------------
@@ -170,7 +179,7 @@ fi
 # struct literal too. Without the flag the IDF host explicitly FLOATS the pads -> deterministic 0x109
 # CRC at the first data read regardless of card/frequency.
 if [ -f "$SDMMC_C" ] && ! grep -q 'wadamesh P4: slot0 pullups' "$SDMMC_C"; then
-  sed -i '' 's|^    .flags = 0,$|    .flags = SDMMC_SLOT_FLAG_INTERNAL_PULLUP,  // wadamesh P4: slot0 pullups (struct rebuilt here; the earlier flag is discarded)|' "$SDMMC_C"
+  edit_in_place 's|^    .flags = 0,$|    .flags = SDMMC_SLOT_FLAG_INTERNAL_PULLUP,  // wadamesh P4: slot0 pullups (struct rebuilt here; the earlier flag is discarded)|' "$SDMMC_C"
   echo "[build.sh] patched arduino SD_MMC.cpp (slot-0 struct pull-up flag)"
 fi
 
@@ -188,7 +197,7 @@ if [ -f "$SDMMC_C" ] && ! grep -q 'WADA_SDMMC_NO_POWER_PIN' "$SDMMC_C"; then
     echo "[build.sh] SD_MMC.cpp: BOARD_SDMMC_POWER_PIN blocks not found; the GPIO45 patch needs updating" >&2
     exit 1
   fi
-  sed -i '' 's|^#if defined(BOARD_SDMMC_POWER_PIN)$|#if defined(BOARD_SDMMC_POWER_PIN) \&\& !defined(WADA_SDMMC_NO_POWER_PIN)  // wadamesh CrowPanel P4: GPIO45 is I2C SDA|' "$SDMMC_C"
+  edit_in_place 's|^#if defined(BOARD_SDMMC_POWER_PIN)$|#if defined(BOARD_SDMMC_POWER_PIN) \&\& !defined(WADA_SDMMC_NO_POWER_PIN)  // wadamesh CrowPanel P4: GPIO45 is I2C SDA|' "$SDMMC_C"
   echo "[build.sh] patched arduino SD_MMC.cpp (no SD power pin: GPIO45 stays I2C SDA)"
 fi
 
@@ -219,12 +228,12 @@ fi
 # one. A managed_components tree copied from a legacy ESP-AT T-Display build may carry the stub.
 HOSTED_C="managed_components/espressif__arduino-esp32/cores/esp32/esp32-hal-hosted.c"
 if [ -f "$HOSTED_C" ] && grep -q 'wadamesh P4: never start esp_hosted' "$HOSTED_C"; then
-  sed -i '' 's|^static bool hostedInit() { return false; // wadamesh P4: never start esp_hosted.*$|static bool hostedInit() {|' "$HOSTED_C"
+  edit_in_place 's|^static bool hostedInit() { return false; // wadamesh P4: never start esp_hosted.*$|static bool hostedInit() {|' "$HOSTED_C"
   echo "[build.sh] restored arduino hostedInit() (hosted C6 build)"
 fi
 BLEDEV_CPP="managed_components/espressif__arduino-esp32/libraries/BLE/src/BLEDevice.cpp"
 if [ -f "$BLEDEV_CPP" ] && grep -q 'int rc = ble_gap_read_local_irk(irk);' "$BLEDEV_CPP"; then
-  sed -i '' 's|int rc = ble_gap_read_local_irk(irk);|int rc = 0; (void)irk;  // wadamesh: arduino BLE unused; symbol renamed in IDF 5.5 NimBLE|' "$BLEDEV_CPP"
+  edit_in_place 's|int rc = ble_gap_read_local_irk(irk);|int rc = 0; (void)irk;  // wadamesh: arduino BLE unused; symbol renamed in IDF 5.5 NimBLE|' "$BLEDEV_CPP"
   echo "[build.sh] patched arduino BLEDevice.cpp (stub renamed ble_gap_read_local_irk)"
 fi
 
@@ -237,7 +246,7 @@ fi
 for HDIR in espressif__esp_hosted nicolaielectronics__esp-hosted-tanmatsu; do
   HINIT_C="managed_components/$HDIR/host/port/esp/freertos/src/port_esp_hosted_host_init.c"
   if [ -f "$HINIT_C" ] && grep -q 'ESP_ERROR_CHECK(esp_hosted_init());' "$HINIT_C"; then
-    sed -i '' 's|ESP_ERROR_CHECK(esp_hosted_init());|/* wadamesh P4: C6 initialized lazily via hostedInit() after the UI */|' "$HINIT_C"
+    edit_in_place 's|ESP_ERROR_CHECK(esp_hosted_init());|/* wadamesh P4: C6 initialized lazily via hostedInit() after the UI */|' "$HINIT_C"
     echo "[build.sh] neutralized $HDIR auto-init constructor (defer until board power)"
   fi
 done

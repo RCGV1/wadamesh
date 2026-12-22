@@ -6,7 +6,7 @@
 int g_wada_web_w = 800, g_wada_web_h = 480;
 extern WebDisplay display;   // board.cpp
 void wadaWebSetSize(int w, int h) {
-  if (w < 240 || h < 240 || w > 2048 || h > 2048) return;
+  if ((w != 480 || h != 222) && (w < 240 || h < 240 || w > 2048 || h > 2048)) return;
   g_wada_web_w = w;
   g_wada_web_h = h;
   display.resize(w, h);

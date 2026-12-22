@@ -12,7 +12,7 @@
   #define LED_STATE_ON 1
 #endif
 
-#ifdef PIN_BUZZER
+#if defined(PIN_BUZZER) && !defined(WADA_MESHTASTIC)
   #include <helpers/ui/buzzer.h>
 #endif
 #ifdef PIN_VIBRATION
@@ -154,7 +154,7 @@ public:
 private:
   DisplayDriver* _display;
   SensorManager* _sensors;
-#ifdef PIN_BUZZER
+#if defined(PIN_BUZZER) && !defined(WADA_MESHTASTIC)
   genericBuzzer buzzer;
 #endif
 #ifdef PIN_VIBRATION
@@ -492,7 +492,7 @@ public:
   bool isButtonPressed() const;
 
   bool isBuzzerQuiet() {
-#ifdef PIN_BUZZER
+#if defined(PIN_BUZZER) && !defined(WADA_MESHTASTIC)
     return buzzer.isQuiet();
 #else
     // No piezo buzzer pin (touch boards). The touch UI plays I2S tones on the

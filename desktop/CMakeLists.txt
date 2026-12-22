@@ -32,7 +32,7 @@ set(TP ${WEB}/third_party)
 set(SRC ${REPO}/vendor)
 set(UI ${SRC}/ui-touch)
 set(CORE ${REPO}/core)
-set(NANOPB ${FIRMWARE}/.pio/libdeps/t-deck-tft/Nanopb)
+set(NANOPB ${FIRMWARE}/.pio/libdeps/t-deck-tft/Nanopb CACHE PATH "Nanopb source directory")
 
 if(NOT EXISTS ${CORE}/Mesh.h OR NOT EXISTS ${TP}/lvgl/lvgl.h)
   message(FATAL_ERROR "Run python3 scripts/meshtastic.py prepare and bash web/fetch-deps.sh first")
@@ -154,7 +154,7 @@ target_include_directories(wadamesh-meshtastic-sim BEFORE PRIVATE
 target_compile_definitions(wadamesh-meshtastic-sim PRIVATE
   PB_VALIDATE_UTF8=1
   WADA_WEB=1 WADA_MESHTASTIC=1 WADA_DESKTOP=1 ESP32=1 ARDUINO=10819 HAS_TOUCH_UI=1 UI_LVGL=1
-  WADAMESH_FORK_BUILD=1 HAS_TDECK_GT911=1 HAS_CARDKB=1
+  WADAMESH_FORK_BUILD=1
   MAX_CONTACTS=256 MAX_GROUP_CHANNELS=8 ENABLE_ADVERT_ON_BOOT=0
   LV_CONF_INCLUDE_SIMPLE=1 LV_CONF_PATH=lv_conf.h LV_MEMCPY_MEMSET_STD=1
   WADA_DEFAULT_DATA_DIR="${DESKTOP}/data"
@@ -166,3 +166,19 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   target_compile_options(wadamesh-meshtastic-sim PRIVATE -fbracket-depth=512)
 endif()
 set_source_files_properties(${UI}/UITask.cpp PROPERTIES COMPILE_OPTIONS "-include;${DESKTOP}/hostcompat/HostUI.h")
+
+option(WADA_SIM_PAGER "Use the T-LoRa Pager keyboard and rotary UI" OFF)
+option(WADA_SIM_M9 "Use ThinkNode M9 keyboard and d-pad" OFF)
+if(WADA_SIM_PAGER)
+  target_compile_definitions(wadamesh-meshtastic-sim PRIVATE
+    WADA_SIM_PAGER=1 WADA_PAGER=1 HAS_PAGER_KEYBOARD=1 HAS_PAGER_ENCODER=1)
+  target_include_directories(wadamesh-meshtastic-sim BEFORE PRIVATE ${WEB}/sim_pager)
+  target_sources(wadamesh-meshtastic-sim PRIVATE ${WEB}/sim_pager/SimPager.cpp
+    ${SRC}/helpers/HardwareRtcClock.cpp)
+elseif(WADA_SIM_M9)
+  target_compile_definitions(wadamesh-meshtastic-sim PRIVATE HAS_M9_KEYBOARD=1 WADA_M9=1)
+  target_include_directories(wadamesh-meshtastic-sim PRIVATE ${WADAMESH_ROOT}/variants/thinknode_m9)
+  target_sources(wadamesh-meshtastic-sim PRIVATE ${WEB}/platform/WebM9Keyboard.cpp)
+else()
+  target_compile_definitions(wadamesh-meshtastic-sim PRIVATE HAS_TDECK_GT911=1 HAS_CARDKB=1)
+endif()

@@ -58,15 +58,13 @@ static uint8_t s_head = 0;
 static uint8_t s_tail = 0;
 
 static bool s_bl_ready = false;
-// This framework's Arduino-ESP32 core only has the channel-based LEDC API
-// (ledcSetup/ledcAttachPin/ledcWrite by channel — confirmed against
-// esp32-hal-ledc.h, not the newer pin-based ledcAttach()). Channel 0: nothing
-// else on this board claims an LEDC channel (the AW9364 display backlight is
-// pulse-driven, not PWM).
+// Arduino 2.x needs an explicit channel. Arduino 3.x allocates one by pin.
+#if ESP_ARDUINO_VERSION_MAJOR < 3
 #if defined(HAS_TDECK_PRO)
 static constexpr uint8_t kKbBacklightPwmChannel = 1;   // channel 0 drives the e-paper frontlight
 #else
 static constexpr uint8_t kKbBacklightPwmChannel = 0;
+#endif
 #endif
 
 static void ringPush(uint8_t c) {
@@ -89,7 +87,7 @@ void pagerKeyboardBegin() {
   s_kb.enableInterrupts();
 }
 
-#if defined(TLORA_PAGER)
+#if defined(TLORA_PAGER) || defined(WADA_PAGER)
 // The Pager reads the chip only when its INT line says a key event is waiting. Every
 // read is an I2C transaction of about 0.45 ms at 100 kHz, and the UI loop polls on
 // every iteration (about 470 a second), so reading unconditionally took a fifth of the
@@ -104,7 +102,7 @@ static bool     s_int_usable = true;
 
 void pagerKeyboardPoll() {
   if (!s_inited) return;
-#if defined(TLORA_PAGER)
+#if defined(TLORA_PAGER) || defined(WADA_PAGER)
   const uint32_t now_ms = millis();
   const bool int_low = s_int_usable && digitalRead(KB_INT) == LOW;
   if (s_int_usable && !int_low && (uint32_t)(now_ms - s_last_read_ms) < kSafetyReadMs) return;
@@ -117,7 +115,7 @@ void pagerKeyboardPoll() {
   while (s_kb.available()) {
     const uint8_t raw = s_kb.getEvent();
     if (raw == 0) break;
-#if defined(TLORA_PAGER)
+#if defined(TLORA_PAGER) || defined(WADA_PAGER)
     any = true;
 #endif
     // TCA8418 KEY_EVENT_A bit 7: 1 = press, 0 = release (TI datasheet SCPS215E
@@ -129,7 +127,7 @@ void pagerKeyboardPoll() {
     const uint8_t key = s_state.event(code, pressed, millis());
     if (key) ringPush(key);
   }
-#if defined(TLORA_PAGER)
+#if defined(TLORA_PAGER) || defined(WADA_PAGER)
   if (int_low) {
     if (any) s_int_idle_reads = 0;
     else if (++s_int_idle_reads >= 20) s_int_usable = false;
@@ -151,11 +149,19 @@ int pagerKeyboardReadKey() {
 
 void pagerKeyboardSetBacklight(uint8_t level) {
   if (!s_bl_ready) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    if (!ledcAttach(KB_BACKLIGHT, 1000, 8)) return;
+#else
     ledcSetup(kKbBacklightPwmChannel, 1000 /* Hz */, 8 /* bits */);
     ledcAttachPin(KB_BACKLIGHT, kKbBacklightPwmChannel);
+#endif
     s_bl_ready = true;
   }
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWrite(KB_BACKLIGHT, level);
+#else
   ledcWrite(kKbBacklightPwmChannel, level);
+#endif
 }
 
 bool pagerKeyboardAltHeld() { return s_state.altHeld(); }

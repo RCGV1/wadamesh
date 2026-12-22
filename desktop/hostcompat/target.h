@@ -9,7 +9,12 @@
 #include "helpers/ClockFloorRTC.h"
 #include <Mesh.h>
 #include <helpers/SensorManager.h>
+#ifdef WADA_SIM_PAGER
+#include "SimPagerBoard.h"
+extern TLoraPagerBoard board;
+#else
 extern WebBoard board;
+#endif
 extern WebRadio radio_driver;
 extern ClockFloorRTC rtc_clock;
 extern WebSensorManager sensors;

@@ -59,7 +59,12 @@ void webTextPush(const char *p)
         u += i;
         if (i != n || cp < 0x20 || cp == 0x7F)
             continue;
+#ifdef WADA_SIM_PAGER
+        // Physical ASCII keys double as tab shortcuts outside text fields.
+        webKeyPush(cp < 0x7f ? (int)cp : WADA_KEY_TEXT | (int)cp);
+#else
         webKeyPush(WADA_KEY_TEXT | (int)cp); // Committed SDL text must not execute navigation hotkeys.
+#endif
     }
 }
 void cardKbPoll() {}

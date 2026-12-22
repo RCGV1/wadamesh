@@ -33,7 +33,7 @@
 // (Wire) instead: arduino-esp32's per-instance TwoWire mutex then serialises
 // every transaction (repeated-starts included) across both cores — exactly the
 // proven T-Deck pattern (GT911 touch + keyboard + sensors all on one Wire).
-#if defined(HELTEC_LORA_V4_R8)
+#if defined(HELTEC_LORA_V4_R8) || defined(HELTEC_V4_R8_TFT)
   #define V4CAP_WIRE Wire
 #else
   #define V4CAP_WIRE Wire1

@@ -7,6 +7,9 @@
 #include "ui-touch/UITask.h"
 #include "wadacomms/PacketServer.h"
 #include <SD.h>
+#ifdef WADA_M9
+#include <M9Keyboard.h>
+#endif
 #include <SPIFFS.h> // Keep the framework dependency visible to PlatformIO LDF.
 #include <WadaApp.h>
 #include <algorithm>
@@ -72,7 +75,7 @@ bool wadaNodeStateWrite(unsigned slot, const uint8_t *bytes, size_t size)
 {
     return slot < 2 && wadaWriteSnapshot(slot ? "/native_nodes_b" : "/native_nodes_a", bytes, size);
 }
-WadaBoard board;
+WadaBoard wada::board;
 SensorManager sensors;
 ST7789LCDDisplay display;
 WadaRadioStatistics radio_driver;
@@ -135,6 +138,9 @@ static void runUi(void *)
         Serial.println("WADAMESH storage unavailable: format the dedicated wada partition before use");
     }
     display.begin();
+#ifdef WADA_M9
+    m9KeyboardBegin();
+#endif
     void *uiMemory = heap_caps_malloc(sizeof(UITask), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     assert(uiMemory);
     wadaUi = new (uiMemory) UITask(&board, &serialInterfaces);

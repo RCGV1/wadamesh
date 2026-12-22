@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <freertos/queue.h>
+#if !defined(WADA_SIM_PAGER) && !defined(WADA_M9)
 // Retain the native T-Deck UI feature paths; host SD/audio drivers below are inert.
 #include "device_caps.h"
 #undef CAP_SD
@@ -12,7 +14,6 @@
 #define CAP_LOCK_SCREEN 1
 #undef CAP_SOUND_FILES
 #define CAP_SOUND_FILES 1
-#include <freertos/queue.h>
 #define PIN_TFT_DC 11
 #define PIN_TFT_CS 12
 #define PIN_USER_BTN 0
@@ -26,3 +27,4 @@ static inline int rtc_gpio_set_direction(int, int)
 {
     return 0;
 }
+#endif

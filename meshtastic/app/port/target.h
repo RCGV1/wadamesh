@@ -7,20 +7,47 @@
 #include <SPI.h>
 #include <helpers/BaseSerialInterface.h>
 #include <helpers/SensorManager.h>
+#ifdef WADA_PAGER
+#define PIN_TFT_DC 37
+#define PIN_TFT_CS 38
+#elif !defined(WADA_HELTEC) && !defined(WADA_M9) && !defined(WADA_RAK)
 #define PIN_TFT_DC 11
 #define PIN_TFT_CS 12
+#endif
 class WadaBoard : public mesh::MainBoard
 {
   public:
     uint16_t getBattMilliVolts() override { return wadaBatteryMillivolts(); }
-    const char *getManufacturerName() const override { return "LilyGo T-Deck / Meshtastic"; }
+    const char *getManufacturerName() const override {
+#ifdef WADA_PAGER
+        return "LilyGo T-LoRa Pager / Meshtastic";
+#elif defined(WADA_M9)
+        return "ThinkNode M9 / Meshtastic";
+#elif defined(WADA_RAK)
+        return "WisMesh Tap V2 / Meshtastic";
+#elif defined(HELTEC_V4_R8_TFT)
+        return "Heltec V4-R8 / Meshtastic";
+#elif defined(WADA_HELTEC)
+        return "Heltec V4 / Meshtastic";
+#else
+        return "LilyGo T-Deck / Meshtastic";
+#endif
+    }
     uint8_t getStartupReason() const override { return BD_STARTUP_NORMAL; }
     void reboot() override;
 };
 class WadaRadioStatistics
 {
   public:
-    const char *chipName() const { return "SX1262 / Meshtastic"; }
+    const char *chipName() const {
+#ifdef WADA_PAGER
+        return "Meshtastic";
+#elif defined(WADA_M9)
+        return "LR1110 / Meshtastic";
+#else
+        return "SX1262 / Meshtastic";
+#endif
+    }
     uint32_t getPacketsRecv() const;
     uint32_t getPacketsSent() const;
     float getCurrentRSSI() const { return NAN; }
@@ -41,7 +68,11 @@ class WadaRadioStatistics
     bool setRxBoostedGainMode(bool) { return false; }
     int recvRaw(uint8_t *, size_t) { return 0; }
 };
+// The native Pager audio variant already owns the global symbol "board".
+namespace wada {
 extern WadaBoard board;
+}
+using wada::board;
 extern SensorManager sensors;
 extern ClockFloorRTC rtc_clock;
 extern ST7789LCDDisplay display;

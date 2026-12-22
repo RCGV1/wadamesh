@@ -62,8 +62,13 @@ static void kbTryFindBus() {
   // Keep the existing address/bus preference, then try the newer controller.
   const uint8_t addresses[] = {PIN_KB_ADDR, M9_KB_V11_ADDR};
   for (uint8_t address : addresses) {
+#ifdef WADA_M9
+    // Meshtastic initializes the keyboard on Wire and sensors on Wire1.
+    if (kbProbe(Wire, "Wire (20/21)", address)) break;
+#else
     if (kbProbe(Wire1, "Wire1 (20/21)", address) ||
         kbProbe(Wire, "Wire (7/6)", address)) break;
+#endif
   }
   if (s_bus && s_found_cb && !s_found_cb_done) { s_found_cb_done = true; s_found_cb(s_address); }
 }
@@ -73,7 +78,9 @@ uint8_t m9KeyboardAddr() { return s_bus ? s_address : 0; }
 void m9KeyboardSetFoundCallback(void (*cb)(uint8_t addr)) { s_found_cb = cb; s_found_cb_done = false; }
 
 void m9KeyboardBegin() {
+#ifndef WADA_M9
   Wire1.begin(PIN_KB_SDA, PIN_KB_SCL);
+#endif
   // The controller is its own MCU (ESP32-S2) on the ALWAYS-ON 3V3 rail via R3
   // (schematic-verified, see the keyboard-bus note in platformio.ini — an
   // earlier revision of this comment said "switched peripheral rail", which
