@@ -34,6 +34,11 @@ elif [ -n "${WADA_P4_LR2021:-}" ]; then
 else
   P4_BUILD_TARGET="tdisplay_p4"
 fi
+# The guided installer switches C6 firmware families without the release
+# script's fullclean step. Do not reuse its hosted CMake cache for legacy AT.
+if [ -n "${WADA_INSTALLER:-}" ] && [ -n "${WADA_P4_LEGACY_AT:-}" ]; then
+  P4_BUILD_TARGET="${P4_BUILD_TARGET}_at"
+fi
 P4_BUILD_DIR="$PROJECT_DIR/build/$P4_BUILD_TARGET"
 
 # This project intentionally applies compatibility fixes inside managed_components

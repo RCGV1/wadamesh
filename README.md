@@ -13,6 +13,37 @@ first. A MeshCore image cannot join a Meshtastic mesh.
 
 ## Install over USB
 
+**[Open the WadaMesh web installer](https://rcgv1.github.io/wadamesh/)** in
+desktop Chrome or Edge. No local compiler, Python or terminal is required.
+Close serial monitors, use a USB data cable and check your board revision,
+display and radio module. The illustrations are for orientation only.
+
+1. Choose **Meshtastic** for the six experimental targets below, or **MeshCore**
+   for upstream stable (beta_112) or beta (beta_113) firmware. These networks
+   are incompatible. Select the exact card, then **Connect via USB**.
+2. The installer checks the ESP chip and flash capacity. Boards with the same
+   chip can have different wiring. Only continue if the model and revision match.
+3. Choose **Save full backup** before writing. The raw flash file can contain
+   private keys, settings and messages. Keep it private. It stays on your
+   computer and requires an external flash tool for restoration.
+4. Select a mode and confirm the board and data-loss warning. Keep the cable
+   connected until verification finishes. Set the correct radio region.
+
+| Mode | When to use it |
+|---|---|
+| Update app only | Same board and firmware family on a compatible S3 layout. The installer checks the partition table and factory boot slot, then writes the app only. |
+| Factory image | Reinstall the bootloader, partition table and firmware. This also overwrites NVS and may reset your identity and settings. |
+| Clean install | Switch networks or incompatible layouts. Erases the whole flash, including local messages. |
+
+The browser offers 28 MeshCore variants on the beta channel, including Attaky
+v1.9, T-Watch S3 and the legacy ESP-AT T-Display P4 variants. On P4, match
+the existing C6 firmware. The installer does not convert the C6. Use the
+[Tanmatsu launcher](TANMATSU_SIDELOAD.md) or [Cardputer Zero Linux package](https://github.com/ALLFATHER-BV/wadamesh/blob/main/CARDPUTER_ZERO.md)
+for those platforms. **Try the simulator** opens an interactive tour of recorded
+screens. The [desktop simulator](#run-the-offline-simulator) runs the UI code.
+
+### Downloadable installer
+
 **Have `WadaMesh-Meshtastic.zip`?** Extract the whole folder. On macOS open
 `install.command`. On Linux run `bash install.command`. The bundled installer
 shows only saved Meshtastic images. You need Python 3.10+ with venv, pip and
@@ -69,6 +100,7 @@ over the launcher. See the [AppFS guide](TANMATSU_SIDELOAD.md).
 | Heltec V4-R8 + Expansion Kit V2 | `heltec-r8` | Development. Different display pins and touch on shared I²C |
 | RAK WisMesh Tap V2 | `rak-tap-v2` | Development. 16 MB RAK3312 only, ST7789 and FT5x06 touch |
 
+The five new ports have no offline map tile storage in this layout.
 The new ports need physical testing. Verify boot, display orientation, input,
 power management, storage and radio operation before relying on a device.
 Pager motion sensing, audio, charge controls and SD profile migration are outside this port.
@@ -107,10 +139,11 @@ checks every image and creates `out/WadaMesh-Meshtastic.zip` for local use.
 
 ### Build downloads on GitHub
 
-Once this branch is on GitHub, open **Actions → Build WadaMesh for Meshtastic
+Open **Actions → Build WadaMesh for Meshtastic
 → Run workflow**. Each successful firmware job provides a board-specific
 factory image and build record. Extract the archive directly into
-`out/meshtastic/<selector>/` for `--flash-built`. The workflow also runs the simulator tests.
+`out/meshtastic/<selector>/` for `--flash-built`. Pushes to the Meshtastic branch also build and test the browser installer.
+See the [installer build guide](installer/README.md).
 It does not publish a release or change the upstream flasher.
 
 ### Run the offline simulator
@@ -143,7 +176,7 @@ python3 desktop/tests/run_layouts.py
 
 Launch `python3 scripts/meshtastic.py sim --board m9` for the M9. Use **F1** for
 Message, **F2** for Home, **F3** for Map, **F4** for Control Center and **Esc**
-for Back. The test presses Message twice to reach Contacts, then returns Home.
+for Back. **F5–F9** send Mentions, Advert, Triangle, held OK and held Advert/GPS. The test presses Message twice to reach Contacts, then returns Home.
 The default simulator tests the T-Deck. The layout suite checks the settings
 flow at the logical display sizes used by the wider device list. It does not
 emulate each board’s peripherals. The local radio fixture exercises the shared

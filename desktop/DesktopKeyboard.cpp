@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Desktop fork of the pinned WADAMESH web keyboard. SDL committed text uses
-// WADA_KEY_TEXT for every code point; navigation/control events use webKeyPush.
-// This keeps typed letters distinct from the CardKB navigation shortcuts.
+// CardKB separates committed text from navigation shortcuts. The Pager and M9
+// instead deliver physical ASCII key presses over their board-specific queues.
 #include "WebInput.h"
 #include "helpers/input/CardKbKeyboard.h"
 #include <Arduino.h>
@@ -59,7 +58,12 @@ void webTextPush(const char *p)
         u += i;
         if (i != n || cp < 0x20 || cp == 0x7F)
             continue;
-#ifdef WADA_SIM_PAGER
+#if defined(WADA_M9)
+        // WebM9Keyboard narrows its input to a single controller byte. Never
+        // truncate Unicode into a function key (e.g. U+0182 would press Home).
+        if (cp < 0x7f)
+            webKeyPush((int)cp);
+#elif defined(WADA_SIM_PAGER)
         // Physical ASCII keys double as tab shortcuts outside text fields.
         webKeyPush(cp < 0x7f ? (int)cp : WADA_KEY_TEXT | (int)cp);
 #else

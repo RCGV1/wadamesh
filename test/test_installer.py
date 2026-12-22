@@ -24,7 +24,7 @@ class InstallerTests(unittest.TestCase):
         envs.remove('LilyGo_TDeck_Pro_companion_radio_touch')
         self.assertEqual(set(install.PIO.values()), envs)
         self.assertEqual(set(install.NATIVE.values()), set(meshtastic.TARGETS))
-        self.assertEqual(len(install.P4), 7)
+        self.assertEqual(len(install.P4), 11)
         self.assertEqual(len(install.BOARDS), len(set(install.BOARDS)))
 
     def test_native_catalog_matches_overlay(self):
@@ -144,7 +144,7 @@ class InstallerTests(unittest.TestCase):
             pio.assert_not_called()
 
     def test_p4_selection_overrides_shell(self):
-        with patch.dict(install.os.environ, WADA_P4_LCD='1', WADA_P4_LR2021='1', WADA_CP_REV='1.0'):
+        with patch.dict(install.os.environ, WADA_P4_LCD='1', WADA_P4_LR2021='1', WADA_CP_REV='1.0', WADA_P4_LEGACY_AT='1'):
             for board, (project, selectors) in install.P4.items():
                 with self.subTest(board=board), patch.object(install, 'run') as run, \
                         patch.object(install, 'confirm', return_value='/dev/ttyUSB2'):
@@ -152,7 +152,7 @@ class InstallerTests(unittest.TestCase):
                     args, kwargs = run.call_args
                     self.assertEqual(args, (project + '/build.sh', '-p', '/dev/ttyUSB2', 'flash'))
                     flags = {k: v for k, v in kwargs['env'].items() if k in
-                             ('WADA_P4_LCD', 'WADA_P4_LR2021', 'WADA_CP_REV')}
+                             ('WADA_P4_LCD', 'WADA_P4_LR2021', 'WADA_CP_REV', 'WADA_P4_LEGACY_AT')}
                     self.assertEqual(flags, {k: v for k, v in selectors.items() if v})
 
     def test_native_upload_binds_port_and_target(self):

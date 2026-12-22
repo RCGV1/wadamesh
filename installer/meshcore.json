@@ -1,0 +1,391 @@
+{
+  "beta_112": {
+    "attaky": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-attaky-merged.bin",
+      "sha": "c05cc3e47a7c947ce100c17e054f63cd79a2cd19e96f23f3d33512a0db86fd13",
+      "bytes": 3737552,
+      "mb": 16,
+      "chip": 9
+    },
+    "crowpanel-35": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-crowpanel-35-merged.bin",
+      "sha": "ca2c6ff97a2ebf299058c8458d7ddf5901b0285fe4c4b60d2ec980bf6cbfc577",
+      "bytes": 3817552,
+      "mb": 16,
+      "chip": 9
+    },
+    "crowpanel-50": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-crowpanel-50-merged.bin",
+      "sha": "bd7d7d16a09221affc57dedb452e2c6e64d6abbfb9badd70f95a8bf99fa43f3e",
+      "bytes": 3805872,
+      "mb": 16,
+      "chip": 9
+    },
+    "crowpanel-p4-101-v10": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-crowpanel-p4-101-v10-merged.bin",
+      "sha": "0f419e2c61ef1f75fb062f82f9bdd21a20c8bd31a358c17e2b6f8d88624d83a5",
+      "bytes": 4287376,
+      "mb": 16,
+      "chip": 18
+    },
+    "crowpanel-p4-101-v11": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-crowpanel-p4-101-v11-merged.bin",
+      "sha": "b513c636cf2318ff8d6a44f1163379bafb7fad8bd0e4a68cfb463e3def43b4fd",
+      "bytes": 4287376,
+      "mb": 16,
+      "chip": 18
+    },
+    "crowpanel-p4-101-v12": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-crowpanel-p4-101-v12-merged.bin",
+      "sha": "fcb92e7426e9020c9e5c8ad4200b9094465e5c515ef1b48190cd5fa337b008a2",
+      "bytes": 4287376,
+      "mb": 16,
+      "chip": 18
+    },
+    "heltec-v4-r8-tft": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-heltec-v4-r8-tft-merged.bin",
+      "sha": "9fcf6a33934d5c52632c4c538292410f9b82e76e553558d51585512e869b7667",
+      "bytes": 4121248,
+      "mb": 16,
+      "chip": 9
+    },
+    "heltec-v4-tft": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-heltec-v4-tft-merged.bin",
+      "sha": "7f2701dfcbf96e863bfa80f54d877a0968cb7627efecbfd4c07cee5d49d2f362",
+      "bytes": 4128368,
+      "mb": 16,
+      "chip": 9
+    },
+    "rak-tap-v2": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-rak-tap-v2-merged.bin",
+      "sha": "b051eb4ca836d688feee733c3d0551e55415113695c664bbf1f240d8e208d7e4",
+      "bytes": 3800304,
+      "mb": 16,
+      "chip": 9
+    },
+    "sensecap-indicator": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-sensecap-indicator-merged.bin",
+      "sha": "57171a92884edd6fb7ad95153bbebd9eea887ee4dc464cff97330b7af8283dcb",
+      "bytes": 3797088,
+      "mb": 8,
+      "chip": 9
+    },
+    "tdeck-max": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tdeck-max-merged.bin",
+      "sha": "f27ad1b4418cadd44b9c5c33514a6c55bc7b65f07d4db7b6d79d9f729a2fe091",
+      "bytes": 3823936,
+      "mb": 16,
+      "chip": 9
+    },
+    "tdeck": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tdeck-merged.bin",
+      "sha": "cc518bf5f8aadf01b3a303a1891ecf90731bc84457953ffecb0c189cdb93b4ba",
+      "bytes": 3987024,
+      "mb": 16,
+      "chip": 9
+    },
+    "tdeck-pro-v1-0": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tdeck-pro-v1-0-merged.bin",
+      "sha": "c0b1d5b76e5d989eae81315da449c87398f53d61496ee4596263e79461f49605",
+      "bytes": 3764096,
+      "mb": 16,
+      "chip": 9
+    },
+    "tdeck-pro-v1-1": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tdeck-pro-v1-1-merged.bin",
+      "sha": "cc03159fd4830f78b941172df6814dcea5cdc15bd4dc0de6eeeb65be84fce470",
+      "bytes": 3765280,
+      "mb": 16,
+      "chip": 9
+    },
+    "tdisplay-p4-at": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tdisplay-p4-at-merged.bin",
+      "sha": "d3eaccdb6bfbf5650adeb8fe806d7e99d46518d1ec1c9832666bf9a36be4748a",
+      "bytes": 4007968,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4-lcd-at": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tdisplay-p4-lcd-at-merged.bin",
+      "sha": "76f8f11f84173f8b2dd0e0f3e078746f68f8beb06cdcce1889f4038092ec6e3c",
+      "bytes": 4009840,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4-lcd-lr2021-at": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tdisplay-p4-lcd-lr2021-at-merged.bin",
+      "sha": "b9c54f7bd26d91cd323b615184b64ec8a973e70c446fe0ce41e8836a8d0ea12c",
+      "bytes": 4008032,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4-lcd-lr2021": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tdisplay-p4-lcd-lr2021-merged.bin",
+      "sha": "6a0ba9a5a523e7af0202171a3add564f85a22c9891f31869bcedde88ec1370aa",
+      "bytes": 4192192,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4-lcd": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tdisplay-p4-lcd-merged.bin",
+      "sha": "a6e616924e0f0b7f4a84803d0bb4817f390e90ae91fd4ee904fc12434c694c39",
+      "bytes": 4194016,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4-lr2021-at": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tdisplay-p4-lr2021-at-merged.bin",
+      "sha": "873e122a4c0661da66b84839a845473914d1cdd908d392c9ac4a8ee2a72f9a69",
+      "bytes": 4006160,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4-lr2021": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tdisplay-p4-lr2021-merged.bin",
+      "sha": "219021aa8faf9dad88df5359e42c44dae4b6c241e778d292984291fbd3e3bb11",
+      "bytes": 4190464,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tdisplay-p4-merged.bin",
+      "sha": "5daf1502dae810f482be1d2bcb131d9a8465b98e154937ea171d642383e102b7",
+      "bytes": 4192272,
+      "mb": 16,
+      "chip": 18
+    },
+    "thinknode-m9": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-thinknode-m9-merged.bin",
+      "sha": "7f72513edde2c3b7a05be56185945339b6b4b15aa0e99e621b726b7abd74c3be",
+      "bytes": 3916864,
+      "mb": 16,
+      "chip": 9
+    },
+    "tlora-pager-lr1121": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tlora-pager-lr1121-merged.bin",
+      "sha": "32564874f2ae539a47d056abe6062aa53474a70efeffc9818edc18e71f3f6f00",
+      "bytes": 4120544,
+      "mb": 16,
+      "chip": 9
+    },
+    "tlora-pager-sx1262": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-tlora-pager-sx1262-merged.bin",
+      "sha": "2d70db0066c3ff9c87d9ac5ceb3f459d87257c6ad03708e95eb0490939115f53",
+      "bytes": 4122144,
+      "mb": 16,
+      "chip": 9
+    },
+    "twatch-s3": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-twatch-s3-merged.bin",
+      "sha": "20f40cb709aa0ed58d2dc98245c87407d5cf2418bc72e83b50826d7583016a7a",
+      "bytes": 3773136,
+      "mb": 16,
+      "chip": 9
+    },
+    "wio-tracker-l2": {
+      "url": "https://firmware.wadamesh.com/releases/TOUCH/beta_112/wadamesh-wio-tracker-l2-merged.bin",
+      "sha": "5ca18d9b93ee95070b1eb3c8cd7b0b619f2f82da64536485e6d21140602e060a",
+      "bytes": 3866224,
+      "mb": 16,
+      "chip": 9
+    }
+  },
+  "beta_113": {
+    "attaky": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-attaky-merged.bin",
+      "sha": "d0e2f56d36a9d5001ad5e389815328344103033b923bcad937a8e00d33d7b7c0",
+      "bytes": 3700176,
+      "mb": 16,
+      "chip": 9
+    },
+    "attaky-v19": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-attaky-v19-merged.bin",
+      "sha": "67947f948bff33aae2ff09c3094ef2f2e60b348a0d45b34c0f13b3fecca2f806",
+      "bytes": 3813728,
+      "mb": 16,
+      "chip": 9
+    },
+    "crowpanel-35": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-crowpanel-35-merged.bin",
+      "sha": "14fec63a00319a3cae7db601ba0ecc27f8bb838ee44455bee9e41e0474581228",
+      "bytes": 3778512,
+      "mb": 16,
+      "chip": 9
+    },
+    "crowpanel-50": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-crowpanel-50-merged.bin",
+      "sha": "c9453d1137246bee3c24ca625ee3e2ef4fd934942344ddb3b2bce05d202ebbb7",
+      "bytes": 3768496,
+      "mb": 16,
+      "chip": 9
+    },
+    "crowpanel-p4-101-v10": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-crowpanel-p4-101-v10-merged.bin",
+      "sha": "34474fcf33fab325a16cdc96a26e616d928e7354cbcd4d5675e027460ba1bc07",
+      "bytes": 4305792,
+      "mb": 16,
+      "chip": 18
+    },
+    "crowpanel-p4-101-v11": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-crowpanel-p4-101-v11-merged.bin",
+      "sha": "f095704ec2a4886bbf8091c4a839275a61733b65a3cc3faaef9597d90c63add4",
+      "bytes": 4305792,
+      "mb": 16,
+      "chip": 18
+    },
+    "crowpanel-p4-101-v12": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-crowpanel-p4-101-v12-merged.bin",
+      "sha": "0ab2208e0edfefa763d436036d386e62ff18903038af5647b98a596b209d7a77",
+      "bytes": 4305792,
+      "mb": 16,
+      "chip": 18
+    },
+    "heltec-v4-r8-tft": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-heltec-v4-r8-tft-merged.bin",
+      "sha": "dbf2203835d556cdfd697d189431a32295c9d88657402c9b2c38b2f7eb0449ae",
+      "bytes": 4084464,
+      "mb": 16,
+      "chip": 9
+    },
+    "heltec-v4-tft": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-heltec-v4-tft-merged.bin",
+      "sha": "97f25d9003366b4122414479dc96b1eefff2db3dc03c0ecf099d0c6d2e9ef782",
+      "bytes": 4100000,
+      "mb": 16,
+      "chip": 9
+    },
+    "rak-tap-v2": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-rak-tap-v2-merged.bin",
+      "sha": "7ff807d6d8443612855fbce5f8c598462e6e74588db7cfc431dd7ec7e9f1e524",
+      "bytes": 3759952,
+      "mb": 16,
+      "chip": 9
+    },
+    "sensecap-indicator": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-sensecap-indicator-merged.bin",
+      "sha": "5f95a7a6529b08e9ebd94546d5c78cf3c93dd7a7ce4b622eb46d3102d55cbcf1",
+      "bytes": 3756816,
+      "mb": 8,
+      "chip": 9
+    },
+    "tdeck-max": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tdeck-max-merged.bin",
+      "sha": "fbbb3cdb7113c53fbc261b89b8782d2e0521620d8388bc7d22603c36486ced1d",
+      "bytes": 3780544,
+      "mb": 16,
+      "chip": 9
+    },
+    "tdeck": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tdeck-merged.bin",
+      "sha": "86fe68b731b71dca68bbda16f9b985f2e6f21e0095a5d8c6df92da106439c99d",
+      "bytes": 3949296,
+      "mb": 16,
+      "chip": 9
+    },
+    "tdeck-pro-v1-0": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tdeck-pro-v1-0-merged.bin",
+      "sha": "8955f3d9056873392fb0776ea21a646adfde2124c101f53ae6bb853cb7685221",
+      "bytes": 3721008,
+      "mb": 16,
+      "chip": 9
+    },
+    "tdeck-pro-v1-1": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tdeck-pro-v1-1-merged.bin",
+      "sha": "7d609e7623558024797c07890369fd182094b0ad8814942031f1b9276c2c7adb",
+      "bytes": 3721984,
+      "mb": 16,
+      "chip": 9
+    },
+    "tdisplay-p4-at": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tdisplay-p4-at-merged.bin",
+      "sha": "67efc7eb5fdc3c9d37e9b94df7f123e05f71a6b89ebaaf03f8ca7bff814ca5c1",
+      "bytes": 4021152,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4-lcd-at": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tdisplay-p4-lcd-at-merged.bin",
+      "sha": "c1272cc3c0a76ebd090b3099026a759f43dc3bc0ccedff41bd90e691a93e3144",
+      "bytes": 4022896,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4-lcd-lr2021-at": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tdisplay-p4-lcd-lr2021-at-merged.bin",
+      "sha": "3a9536aeb9bcb4ee2663ecb0774730d3651f2c4e5701c4a95097302c683bb78d",
+      "bytes": 4021088,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4-lcd-lr2021": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tdisplay-p4-lcd-lr2021-merged.bin",
+      "sha": "9760f4608eeb56794d50258ad3182e56aa68e2dde8fe83b3e0cc3a94467ce7f1",
+      "bytes": 4205504,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4-lcd": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tdisplay-p4-lcd-merged.bin",
+      "sha": "abe23618ff9d1ed11c54d3e384c95b31676276be9966d6d1aef30340a53b4b76",
+      "bytes": 4207328,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4-lr2021-at": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tdisplay-p4-lr2021-at-merged.bin",
+      "sha": "05622e8511729f410647a99ff4afaeeb493b1b36712c7fc32b9c1dc3516f344a",
+      "bytes": 4019344,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4-lr2021": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tdisplay-p4-lr2021-merged.bin",
+      "sha": "6789a5a680f0d815e1143a3e351b272d63de5ac18fba6dca78166ba859563fb1",
+      "bytes": 4203648,
+      "mb": 16,
+      "chip": 18
+    },
+    "tdisplay-p4": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tdisplay-p4-merged.bin",
+      "sha": "81956a6c542808699c2ca797de6052b416c4f7f57cabc716a9fcc6224c17b81c",
+      "bytes": 4205456,
+      "mb": 16,
+      "chip": 18
+    },
+    "thinknode-m9": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-thinknode-m9-merged.bin",
+      "sha": "017ed0559956c097f3da5bb7cb869c273f680cd4288fc72f0691ca9b5fd9fd94",
+      "bytes": 3877920,
+      "mb": 16,
+      "chip": 9
+    },
+    "tlora-pager-lr1121": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tlora-pager-lr1121-merged.bin",
+      "sha": "85686f0a59fae3214b2fd9aeb27d2122c00e510f747361d5997ee96e21d2e2d8",
+      "bytes": 4100512,
+      "mb": 16,
+      "chip": 9
+    },
+    "tlora-pager-sx1262": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-tlora-pager-sx1262-merged.bin",
+      "sha": "818c7f69f51e16bd7258c7d10c28cffd4be77b2887ac03af2e01419c46b6509f",
+      "bytes": 4102320,
+      "mb": 16,
+      "chip": 9
+    },
+    "twatch-s3": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-twatch-s3-merged.bin",
+      "sha": "01b530ca15ab4f647034ccd6f7e6d8e7366c8592905dbf6e6620805eeea57036",
+      "bytes": 3732224,
+      "mb": 16,
+      "chip": 9
+    },
+    "wio-tracker-l2": {
+      "url": "https://firmware.wadamesh.com/releases/BETA/beta_113/wadamesh-wio-tracker-l2-merged.bin",
+      "sha": "6a43bc83af966869f9323630d9f0e99f554ab2bf481a57c236722b5dfa40de70",
+      "bytes": 3826880,
+      "mb": 16,
+      "chip": 9
+    }
+  }
+}

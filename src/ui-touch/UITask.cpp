@@ -33699,8 +33699,11 @@ static void openFileTransferPage() {
   }
   if (!fileTransferStorageReady()) {
 #if WADA_WEB_FILE_TRANSFER_INTERNAL
-    // The internal "tiles" partition did not mount (e.g. a partition table without it).
+#if CAP_TILE_STORAGE
     if (g_lv.task) g_lv.task->showAlert(TR("Map storage error.\nReflash the tiles partition."), 2400);
+#else
+    if (g_lv.task) g_lv.task->showAlert(TR("No map storage on this board."), 2400);
+#endif
 #else
     if (g_lv.task) g_lv.task->showAlert(TR("File Transfer needs the SD card"), 2000);
 #endif
@@ -79516,6 +79519,9 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
     // is the single point where orientation is established for the session.
 #if defined(ESP32)
     s_ui_rotation = touchPrefsGetUiRotation();
+#if defined(HELTEC_V4_R8_TFT) && defined(WADA_MESHTASTIC)
+    s_ui_rotation = LV_DISP_ROT_NONE;
+#endif
 #if defined(HELTEC_LORA_V4_R8)
     // V4-R8: force PORTRAIT at every boot. A tester who switched to landscape got stuck: the
     // shared cap-touch landscape transform was tuned on the V4's ST7789 driver, whose portrait

@@ -295,6 +295,13 @@
 #if defined(WADA_MESHTASTIC)
 #undef CAP_OTA
 #define CAP_OTA 0
+#if defined(WADA_RAK) || defined(HELTEC_V4_R8_TFT)
+#undef CAP_ROTATABLE
+#define CAP_ROTATABLE 0
+#endif
+#if defined(WADA_RAK) || defined(WADA_PAGER) || defined(WADA_M9) || defined(WADA_HELTEC)
+#define CAP_TILE_STORAGE 0
+#endif
 #endif
 
 // Somewhere to keep map tiles: a tiles partition, or a card the map can fall back to.

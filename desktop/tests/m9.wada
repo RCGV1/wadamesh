@@ -1,6 +1,6 @@
 wait 3600
 expect-state "node_count" "4"
-key 0x81
+key f1
 wait 400
 expect-text "Channels"
 shot chats
@@ -8,7 +8,16 @@ key 0x81
 wait 400
 expect-text "Contacts"
 shot nodes
-key 0x82
+type Ƃ
+wait 400
+expect-text "Contacts"
+key f5
+wait 400
+expect-text "No @mentions yet"
+key esc
+wait 400
+expect-text "Contacts"
+key f2
 wait 400
 expect-text "Chats"
 shot home

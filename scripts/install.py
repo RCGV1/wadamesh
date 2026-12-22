@@ -43,9 +43,12 @@ PIO = {"MeshCore / " + name: prefix + "_companion_radio" +
 P4 = {}
 for panel in ("AMOLED", "TFT-LCD"):
     for radio in ("SX1262", "LR2021"):
-        P4[f"MeshCore / LilyGo T-Display P4 {panel} + {radio}"] = (
-            "tdisplay_p4", {"WADA_P4_LCD": "1" if panel == "TFT-LCD" else "",
-                            "WADA_P4_LR2021": "1" if radio == "LR2021" else ""})
+        for legacy in (False, True):
+            backend = "legacy ESP-AT" if legacy else "hosted"
+            P4[f"MeshCore / LilyGo T-Display P4 {panel} + {radio} ({backend})"] = (
+                "tdisplay_p4", {"WADA_P4_LCD": "1" if panel == "TFT-LCD" else "",
+                                "WADA_P4_LR2021": "1" if radio == "LR2021" else "",
+                                "WADA_P4_LEGACY_AT": "1" if legacy else ""})
 for rev in ("1.0", "1.1", "1.2"):
     P4[f"MeshCore / CrowPanel Advanced 10.1 V{rev} + SX1262 (experimental)"] = (
         "crowpanel_p4_101", {"WADA_CP_REV": rev})
@@ -170,6 +173,7 @@ def install_meshcore(board, build_only, python, pio):
                     "IDF_PATH", "IDF_TOOLS_PATH", "IDF_PYTHON_ENV_PATH"):
             env.pop(key, None)
         env.update({k: v for k, v in selectors.items() if v})
+        env["WADA_INSTALLER"] = "1"
         if not (ROOT / "tanmatsu/esp-idf/export.sh").exists():
             run("make", "-C", "tanmatsu", "sdk", env=env)
         run(*pio, "pkg", "install", "-e", PIO["MeshCore / LilyGo T-Deck / Plus"])

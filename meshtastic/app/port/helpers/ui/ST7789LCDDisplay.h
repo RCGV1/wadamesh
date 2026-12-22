@@ -53,7 +53,12 @@ class ST7789LCDDisplay : public DisplayDriver
         displayBus.begin(PIN_TFT_SCL, -1, PIN_TFT_SDA, PIN_TFT_CS);
 #endif
         panel.init(240, 320);
+#ifdef HELTEC_V4_TFT
+        // The CHSC6x reports points in the panel's rotation-2 coordinates.
+        panel.setRotation(DISPLAY_ROTATION);
+#else
         panel.setRotation(0);
+#endif
 #endif
         pinMode(backlight, OUTPUT);
         digitalWrite(backlight, lit);

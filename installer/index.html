@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101716">
+<title>WadaMesh · USB installer</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header><nav><strong><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true"><path d="M2 6l8 21 8-15 8 15 8-21M7 5l4 10 7-12 7 12 4-10" stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round"/></svg>WADAMESH</strong>
+<button id="preview">Try the simulator</button><a href="https://github.com/RCGV1/wadamesh#readme">Guide ↗</a></nav></header>
+<main>
+<div class="intro"><small>USB INSTALLER</small><h1>Set up your radio<span>.</span></h1>
+<p>Choose your network and exact hardware. Install directly over USB.</p></div>
+<div class="layout">
+<section>
+<div class="toolbar"><div class="tabs"><button id="native" aria-pressed="true">Meshtastic</button><button id="core" aria-pressed="false">MeshCore</button></div>
+<select aria-label="Release channel" id="release"><option value="native">Experimental</option></select></div>
+<label class="search"><span aria-hidden="true">⌕</span><input type="search" id="filter" placeholder="Search by model, manufacturer or radio" aria-label="Search radios"><output id="count"></output></label>
+<div id="boards"></div>
+<p id="other" hidden>Other platforms · <a href="https://github.com/ALLFATHER-BV/wadamesh/blob/main/TANMATSU_SIDELOAD.md">Tanmatsu launcher</a> · <a href="https://github.com/ALLFATHER-BV/wadamesh/blob/main/CARDPUTER_ZERO.md">Cardputer Zero Linux package</a></p>
+</section>
+<aside>
+<small>INSTALLATION</small>
+<h2 id="model">Select a device</h2><p id="detail">Match the display, radio module and hardware revision to the label on your device.</p>
+<div id="instructions">Use desktop Chrome or Edge and a USB data cable. Close serial monitors before connecting.</div>
+<div id="options" hidden>
+<label>Installation mode<select id="mode"><option value="factory">Factory image</option><option value="update">Update app only</option><option value="clean">Clean install · erase all</option></select></label>
+<p id="warning"></p>
+<label class="tick"><input type="checkbox" id="agree"><span id="confirm"></span></label>
+</div>
+<button id="connect" class="primary" disabled>Connect via USB</button>
+<div id="actions" hidden><button id="save">Save full backup</button>
+<p>Backups include private keys and messages. Keep the file private. Restoring requires a separate flash tool.</p>
+<button id="flash" class="primary" disabled>Install WadaMesh</button>
+<button id="disconnect">Disconnect</button></div>
+<progress hidden max="100" value="0" aria-label="Operation progress"></progress>
+<p id="status" role="status"></p><a id="binary" hidden>Download factory image ↓</a>
+</aside></div>
+<footer><span>Open source · GPL-3.0</span><a href="https://github.com/RCGV1/wadamesh">Source ↗</a><a href="third-party.txt">Credits</a><a href="NOTICE">Notices</a></footer>
+</main>
+<dialog><form method="dialog"><button aria-label="Close">×</button></form><small>OFFLINE PREVIEW</small><h2>Explore WadaMesh</h2>
+<p>Recorded simulator screens with sample contacts. Switch tabs below or open LoRa from Settings. No radio required.</p>
+<img id="screen" alt="WadaMesh simulator"><div id="tour"></div></dialog>
+</body></html>

@@ -3,6 +3,16 @@ name: Build WadaMesh for Meshtastic
 # Build downloads only. No tags, releases, website deployment or USB access.
 on:
   workflow_dispatch:
+  push:
+    branches: [meshtastic]
+    paths:
+      - 'installer/**'
+      - 'desktop/**'
+      - 'src/**'
+      - 'variants/**'
+      - 'meshtastic/**'
+      - 'scripts/**'
+      - '.github/workflows/meshtastic.yml'
 
 permissions:
   contents: read
@@ -42,3 +52,32 @@ jobs:
       - run: python scripts/meshtastic.py sim-test --board pager
       - run: python scripts/meshtastic.py sim-test --board m9
       - run: python desktop/tests/run_layouts.py
+
+  web-installer:
+    needs: [firmware, simulator]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wadamesh-meshtastic-*
+          path: out/meshtastic
+      - run: |
+          cd out/meshtastic
+          for folder in wadamesh-meshtastic-*; do
+            mv "$folder" "${folder#wadamesh-meshtastic-}"
+          done
+      - run: |
+          cd installer
+          npm ci
+          npm run build
+          npm test
+          CHROME=$(command -v google-chrome) node browser-test.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-installer-site
+          path: installer/dist/
+          if-no-files-found: error

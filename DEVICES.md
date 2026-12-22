@@ -1,5 +1,7 @@
 # MeshCore devices
 
+[Install from the browser](https://rcgv1.github.io/wadamesh/). The web catalog also includes newer upstream builds for T-Watch S3 and the Attaky Mesh Deck Pager 1W 6X v1.9. Select v1.9 only for that revision. [Cardputer Zero](https://github.com/ALLFATHER-BV/wadamesh/blob/main/CARDPUTER_ZERO.md) uses a Linux package.
+
 For this fork’s **native Meshtastic** targets and USB installer, see the
 [README](README.md#native-meshtastic-support). The channels and links below
 apply to MeshCore.

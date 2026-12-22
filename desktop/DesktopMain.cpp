@@ -67,9 +67,25 @@ void present()
     SDL_RenderPresent(s_ren);
 }
 
+#ifdef WADA_M9
+// The M9 emits distinct bytes for held OK and held Advert.
+constexpr uint8_t m9Functions[] = {M9_KEY_LEFT_MESSAGE, M9_KEY_HOME, M9_KEY_MAP, M9_KEY_CTRL,
+                                   M9_KEY_SUB_MESSAGE, M9_KEY_SUB_MAP, M9_KEY_TRIANGLE,
+                                   M9_KEY_ENTER_LONG, M9_KEY_GPS_LONG};
+#endif
+
 // SDL key -> CardKB code (the external-keyboard path the UI already has).
-void keyDown(const SDL_Keysym &k)
+void keyDown(const SDL_Keysym &k, bool repeat)
 {
+#ifdef WADA_M9
+    if (k.sym >= SDLK_F1 && k.sym <= SDLK_F9) {
+        if (!repeat)
+            webKeyPush(m9Functions[k.sym - SDLK_F1]);
+        return;
+    }
+#else
+    (void)repeat;
+#endif
     switch (k.sym) {
     case SDLK_RETURN:
     case SDLK_KP_ENTER:
@@ -96,20 +112,6 @@ void keyDown(const SDL_Keysym &k)
     case SDLK_RIGHT:
         webKeyPush(0xB7);
         break;
-#ifdef WADA_M9
-    case SDLK_F1:
-        webKeyPush(M9_KEY_LEFT_MESSAGE);
-        break;
-    case SDLK_F2:
-        webKeyPush(M9_KEY_HOME);
-        break;
-    case SDLK_F3:
-        webKeyPush(M9_KEY_MAP);
-        break;
-    case SDLK_F4:
-        webKeyPush(M9_KEY_CTRL);
-        break;
-#endif
     case SDLK_F12: {
         char name[64];
         snprintf(name, sizeof name, "/wadamesh-%lu.png", (unsigned long)millis());
@@ -156,7 +158,7 @@ void pumpEvents()
             webPointer(e.type != SDL_FINGERUP, (int)(e.tfinger.x * WADA_WEB_W), (int)(e.tfinger.y * WADA_WEB_H));
             break;
         case SDL_KEYDOWN:
-            keyDown(e.key.keysym);
+            keyDown(e.key.keysym, e.key.repeat != 0);
             break;
         case SDL_TEXTINPUT:
             webTextPush(e.text.text); // committed text; navigation/control keys use keyDown
@@ -260,7 +262,11 @@ void scriptStep()
         if (cmd == "key") {
             std::string k;
             in >> k;
-            const uint8_t code = k == "enter"   ? 0x0D
+            const uint8_t code =
+#ifdef WADA_M9
+                k.size() == 2 && k[0] == 'f' && k[1] >= '1' && k[1] <= '9' ? m9Functions[k[1] - '1'] :
+#endif
+                k == "enter"   ? 0x0D
                                  : k == "esc"   ? 0x1B
                                  : k == "bs"    ? 0x08
                                  : k == "tab"   ? 0x09

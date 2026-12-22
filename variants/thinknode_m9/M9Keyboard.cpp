@@ -34,6 +34,8 @@ static TwoWire*         s_bus = nullptr;      // set once the controller answers
 static uint8_t          s_address = PIN_KB_ADDR;
 static uint32_t         s_last_probe_ms = 0;
 static M9KeyGuard       s_guard;
+static uint8_t s_read_failures = 0;
+static int s_requested_duty = -1;
 
 static bool kbReadReg(TwoWire& w, uint8_t address, uint8_t reg, uint8_t* out) {
   w.beginTransmission(address);
@@ -111,13 +113,23 @@ void m9KeyboardPoll() {
     s_last_probe_ms = now;
     kbTryFindBus();
     if (!s_bus) return;
+    if (s_requested_duty >= 0) m9KeyboardSetBacklight(s_requested_duty);
   }
   // One read per poll. The controller latches a single key, so reading again
   // straight away can only return nothing or that same key, if the controller
   // has not cleared it yet: the old three-read drain entered keys twice (#625).
   // The Launcher and Meshtastic M9 ports also take one read per key.
   uint8_t key = 0;
-  if (!kbReadReg(*s_bus, s_address, M9_KB_REG_KEY, &key)) return;
+  if (!kbReadReg(*s_bus, s_address, M9_KB_REG_KEY, &key)) {
+    if (++s_read_failures >= 8) {
+      // Let the normal probe recover after a keyboard controller reset.
+      s_read_failures = 0;
+      s_bus = nullptr;
+      s_last_probe_ms = millis();
+    }
+    return;
+  }
+  s_read_failures = 0;
   if (key == 0x00 || key == 0xFF) return;   // no key / undefined-register reply
   // The same key again soon after is the same press: a stale latch read, or the
   // matrix chattering as a slow key comes up (#625, #671). See M9KeyGuard.h.
@@ -137,6 +149,7 @@ int m9KeyboardReadKey() {
 }
 
 bool m9KeyboardSetBacklight(uint8_t duty) {
+  s_requested_duty = duty;
   if (!s_inited || !s_bus) return false;   // controller not found yet (see the probe note above)
   s_bus->beginTransmission(s_address);
   s_bus->write(M9_KB_REG_BACKLIGHT);
