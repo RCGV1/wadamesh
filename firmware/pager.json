@@ -1,0 +1,16 @@
+{
+  "firmware_revision": "9885f93c8ebb0136d4c880c010c32884a06bf9fe",
+  "protobuf_revision": "8d0ed0c135f91ad1d6f9c60bc341277d64946bce",
+  "wadamesh_revision": "dbce82b4c775e37f426a59b463b414b2ed4aa662",
+  "source_sha256": "e69da6aacbb16210e3f940d52c696663f68a982fe16b3fa7c20704ea0d44ec19",
+  "board": "pager",
+  "artifacts": {
+    "bootloader.bin": "84bb365666003b051f564d04380d0cf5d9d85c420ddafe9fc863071b49e49bfc",
+    "firmware-wada-pager-2.8.2.9885f93.bin": "d2e8725cefe45d55f0cb978cafe6e08ecf7925b39f8e2ecc6110efad2ca81fb5",
+    "firmware-wada-pager-2.8.2.9885f93.factory.bin": "86240cd991cb089506bcf0b8408cea5715cc23b16edc927dc09f6c274bd5ac38",
+    "littlefs-wada-pager-2.8.2.9885f93.bin": "7c05b44350673d12438067c57fb5debbee1081cfe2eb7c370ead907a956acc40",
+    "partitions.bin": "6540fed8f227904c28991250a47e1d3b660e38b3a0bbb7e16fb2f20bef1a63a5"
+  },
+  "platformio_version": "PlatformIO Core, version 6.2.0",
+  "factory_source": "firmware-wada-pager-2.8.2.9885f93.factory.bin"
+}

@@ -1,0 +1,16 @@
+{
+  "firmware_revision": "9885f93c8ebb0136d4c880c010c32884a06bf9fe",
+  "protobuf_revision": "8d0ed0c135f91ad1d6f9c60bc341277d64946bce",
+  "wadamesh_revision": "dbce82b4c775e37f426a59b463b414b2ed4aa662",
+  "source_sha256": "e69da6aacbb16210e3f940d52c696663f68a982fe16b3fa7c20704ea0d44ec19",
+  "board": "heltec-r8",
+  "artifacts": {
+    "bootloader.bin": "84bb365666003b051f564d04380d0cf5d9d85c420ddafe9fc863071b49e49bfc",
+    "firmware-wada-heltec-r8-2.8.2.9885f93.bin": "6167cef2b9a0c91b44f9b2ac0f67e6d1606c98ca7ce6914ba62db1d1d3fb1019",
+    "firmware-wada-heltec-r8-2.8.2.9885f93.factory.bin": "3a63707cb97b49ea178b5c46260993af79cbc7ef8601e317b05769558e6add9a",
+    "littlefs-wada-heltec-r8-2.8.2.9885f93.bin": "e0f4cff7f3175900fafb213b205665bf3c23bd15460c49166dda894a13198eeb",
+    "partitions.bin": "6540fed8f227904c28991250a47e1d3b660e38b3a0bbb7e16fb2f20bef1a63a5"
+  },
+  "platformio_version": "PlatformIO Core, version 6.2.1",
+  "factory_source": "firmware-wada-heltec-r8-2.8.2.9885f93.factory.bin"
+}

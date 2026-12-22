@@ -1,0 +1,16 @@
+{
+  "firmware_revision": "9885f93c8ebb0136d4c880c010c32884a06bf9fe",
+  "protobuf_revision": "8d0ed0c135f91ad1d6f9c60bc341277d64946bce",
+  "wadamesh_revision": "dbce82b4c775e37f426a59b463b414b2ed4aa662",
+  "source_sha256": "e69da6aacbb16210e3f940d52c696663f68a982fe16b3fa7c20704ea0d44ec19",
+  "board": "rak-tap-v2",
+  "artifacts": {
+    "bootloader.bin": "bc046d31a3f9afffe952e2add427e0dc94a16f9344b28a274706bdf5fd8b1036",
+    "firmware-wada-rak-tap-v2-2.8.2.9885f93.bin": "370ce57d3a9cd42c57911c90ea4f33ff6e75ae346bef1f5c59d33effd256f1ef",
+    "firmware-wada-rak-tap-v2-2.8.2.9885f93.factory.bin": "449530d85cc7f14d797c56fd60c0b1408f971977f8710f9e8f52d5165f2c23a6",
+    "littlefs-wada-rak-tap-v2-2.8.2.9885f93.bin": "7e611cc9db8784a436ccbc849f088dc99e5aba269983733aef97b2db68d350e7",
+    "partitions.bin": "6540fed8f227904c28991250a47e1d3b660e38b3a0bbb7e16fb2f20bef1a63a5"
+  },
+  "platformio_version": "PlatformIO Core, version 6.2.1",
+  "factory_source": "firmware-wada-rak-tap-v2-2.8.2.9885f93.factory.bin"
+}

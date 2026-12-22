@@ -1,0 +1,16 @@
+{
+  "firmware_revision": "9885f93c8ebb0136d4c880c010c32884a06bf9fe",
+  "protobuf_revision": "8d0ed0c135f91ad1d6f9c60bc341277d64946bce",
+  "wadamesh_revision": "9301e0720b447620568d1d68f4f039131ed90d3a",
+  "source_sha256": "62067a3452b8da5c29a26cc7bc0ea94fab0d7ac6103200310ae31dfcab69cfee",
+  "board": "t-deck",
+  "artifacts": {
+    "bootloader.bin": "84bb365666003b051f564d04380d0cf5d9d85c420ddafe9fc863071b49e49bfc",
+    "firmware-t-deck-tft-2.8.2.9885f93.bin": "ef3b7b20e3d90a97f74dedb30737fa2ded77385e7e9628629c6f8cb979e94915",
+    "firmware-t-deck-tft-2.8.2.9885f93.factory.bin": "f5f2e189775d04159d6e3ffbe402ac05da8c1baf6554feb7f17c5a8f1d4ebfb2",
+    "littlefs-t-deck-tft-2.8.2.9885f93.bin": "ab714be716c22405f2e2ff2fda93a36b9a9cd8fa565f1ad0fe3801c0c703382d",
+    "partitions.bin": "6540fed8f227904c28991250a47e1d3b660e38b3a0bbb7e16fb2f20bef1a63a5"
+  },
+  "platformio_version": "PlatformIO Core, version 6.2.1",
+  "factory_source": "firmware-t-deck-tft-2.8.2.9885f93.factory.bin"
+}

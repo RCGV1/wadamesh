@@ -1,0 +1,16 @@
+{
+  "firmware_revision": "9885f93c8ebb0136d4c880c010c32884a06bf9fe",
+  "protobuf_revision": "8d0ed0c135f91ad1d6f9c60bc341277d64946bce",
+  "wadamesh_revision": "dbce82b4c775e37f426a59b463b414b2ed4aa662",
+  "source_sha256": "e69da6aacbb16210e3f940d52c696663f68a982fe16b3fa7c20704ea0d44ec19",
+  "board": "m9",
+  "artifacts": {
+    "bootloader.bin": "84bb365666003b051f564d04380d0cf5d9d85c420ddafe9fc863071b49e49bfc",
+    "firmware-wada-m9-2.8.2.9885f93.bin": "61a2691dec118eddd8d4ed20d90065ddf52375c7f2ebe1c48b38bdc49a519cc8",
+    "firmware-wada-m9-2.8.2.9885f93.factory.bin": "1ec094ab83b798eca56b1118435fa059238ce451719ccbe375ee4427e83dd2ee",
+    "littlefs-wada-m9-2.8.2.9885f93.bin": "9ff322bb1471be1cb9928b59b0f6bcae20b8b98150398114d7f830aea74d08d7",
+    "partitions.bin": "6540fed8f227904c28991250a47e1d3b660e38b3a0bbb7e16fb2f20bef1a63a5"
+  },
+  "platformio_version": "PlatformIO Core, version 6.2.1",
+  "factory_source": "firmware-wada-m9-2.8.2.9885f93.factory.bin"
+}
