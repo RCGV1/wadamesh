@@ -239,9 +239,95 @@ expect-state "lora_writes" "0"
 """)
 
 
+def remote_edit(folder, title, edits, checks, scenario='allow-remote-edit', before_save=''):
+    run(folder, folder.name, f"""
+scenario {scenario}
+click-text "Nodes"
+wait 500
+tap 100 68
+wait 500
+click-text "Node details"
+wait 600
+click-text "Edit remote {title}"
+wait 900
+{edits}
+{before_save}
+click-text "Apply remote changes"
+wait 500
+expect-state "remote_writes" "0"
+click-text "Update node"
+wait 1200
+{checks}
+expect-state "owner.long_name" "Desktop Sim"
+expect-state "lora.hop_limit" "3"
+expect-state "owner_writes" "0"
+expect-state "lora_writes" "0"
+""")
+
+
+def remote_names(folder):
+    remote_edit(folder, 'names', """
+expect-value "Remote long name (24 bytes)" "Sim Alice"
+set-text "Remote long name (24 bytes)" "Hill Radio"
+set-text "Remote short name (4 bytes)" "HILL"
+""", """
+expect-text "!d35c0002: Remote settings confirmed"
+expect-state "remote_reads" "2"
+expect-state "remote_writes" "1"
+expect-state "remote.long_name" "Hill Radio"
+expect-state "remote.short_name" "HILL"
+""")
+
+
+def remote_lora(folder):
+    remote_edit(folder, 'LoRa', """
+expect-value "Remote hop limit" "6"
+set-text "Remote hop limit" "4"
+set-text "Remote TX power (dBm)" "12"
+set-text "Remote frequency slot" "2"
+choose "Remote region" "EU_868"
+choose "Remote preset" "Medium Fast"
+""", """
+expect-text "!d35c0002: Remote settings confirmed"
+expect-state "remote_reads" "2"
+expect-state "remote_writes" "1"
+expect-state "remote.hop_limit" "4"
+expect-state "remote.tx_power" "12"
+expect-state "remote.slot" "2"
+expect-state "remote.region" "EU_868"
+expect-state "remote.preset" "MEDIUM_FAST"
+""")
+
+
+def remote_denied(folder):
+    remote_edit(folder, 'LoRa', 'set-text "Remote hop limit" "1"', """
+expect-text "!d35c0002: Not authorized"
+expect-state "remote.hop_limit" "6"
+expect-state "remote_writes" "0"
+""", scenario='allow-remote-read')
+
+
+def remote_unapplied(folder):
+    remote_edit(folder, 'LoRa', 'set-text "Remote hop limit" "1"', """
+expect-text "!d35c0002: Remote values differ. Read again."
+expect-state "remote.hop_limit" "6"
+expect-state "remote_reads" "2"
+expect-state "remote_writes" "0"
+""", before_save='scenario ignore-remote-write')
+
+
+def remote_expired(folder):
+    remote_edit(folder, 'names', 'set-text "Remote long name (24 bytes)" "Expired"', """
+expect-text "!d35c0002: Admin session expired"
+expect-state "remote.long_name" "Sim Alice"
+expect-state "remote_writes" "0"
+""", before_save='scenario expire-remote-edit')
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=4) as pool:
-        tests = (settings, channel, direct, admin, typing, managed, hashtag, secondary, keyless)
+        tests = (settings, channel, direct, admin, typing, managed, hashtag, secondary, keyless,
+                 remote_names, remote_lora, remote_denied, remote_expired, remote_unapplied)
         results = [pool.submit(test, Path(tmp) / test.__name__) for test in tests]
         for result in results:
             result.result()

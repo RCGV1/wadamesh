@@ -4501,6 +4501,7 @@ enum class SettingsModalKind : uint8_t {
   NativeTelemetry,
   NativeSecurity,
   NativeNodeDetails,
+  NativeRemoteEdit,
 };
 
 struct SettingsModalState {
@@ -14320,6 +14321,10 @@ static void kbV4SpecialPageCb(lv_event_t* e) {
 #endif
 
 static void closeSettingsModal() {
+#if defined(WADA_MESHTASTIC)
+  if (g_set_modal.kind == SettingsModalKind::NativeRemoteEdit && wadaBackend)
+    wadaBackend->cancelRemoteEdit();
+#endif
   hideKb();
 #if CAP_KEYPAD_NAV
   // The synchronous lv_obj_del below can take down the group-focused object —
@@ -24194,6 +24199,104 @@ static void wadaRemoveSelectedNode() {
   snprintf(text, sizeof(text), TR("Remove %s from the node database? It may reappear when heard again."), contact.name);
   showConfirm(text, TR("Remove"), [] { wadaNodeAction(actionSheetDeleteCb); });
 }
+static uint32_t remoteTarget;
+static lv_obj_t *remoteBody, *remoteStatus, *remoteLong, *remoteShort, *remoteHop, *remotePower,
+                *remoteRegion, *remotePreset, *remoteSlot;
+static bool remoteLoaded;
+
+static void applyRemoteEdit() {
+  if (!wadaBackend || g_set_modal.kind != SettingsModalKind::NativeRemoteEdit ||
+      !g_set_modal.root || !wadaBackend->remoteReady(remoteTarget)) {
+    g_lv.task->showAlert(TR("Read the remote settings again"), 3000);
+    return;
+  }
+  bool sent = false;
+  if (wadaBackend->remoteNames()) {
+    sent = wadaBackend->saveRemoteNames(remoteTarget, lv_textarea_get_text(remoteLong), lv_textarea_get_text(remoteShort));
+  } else {
+    auto radio = wadaBackend->remoteRadio();
+    unsigned hops, slot;
+    const char* text = lv_textarea_get_text(remotePower);
+    char* end = nullptr;
+    long power = strtol(text, &end, 10);
+    if (!wadaUnsignedField(remoteHop, 7, hops) || !wadaUnsignedField(remoteSlot, 65535, slot) ||
+        !*text || *end || power < -9 || power > 30) {
+      g_lv.task->showAlert(TR("Use hops 0-7, power -9..30 and a valid slot"), 3500);
+      return;
+    }
+    radio.hop_limit = hops;
+    radio.channel_num = slot;
+    radio.tx_power = power;
+    radio.region = static_cast<decltype(radio.region)>(lv_dropdown_get_selected(remoteRegion));
+    if (radio.use_preset)
+      radio.modem_preset = static_cast<decltype(radio.modem_preset)>(lv_dropdown_get_selected(remotePreset));
+    sent = wadaBackend->saveRemoteRadio(remoteTarget, radio);
+  }
+  if (!sent) {
+    g_lv.task->showAlert(TR("Check the values and remote connection"), 3500);
+    return;
+  }
+  closeSettingsModal();
+  g_lv.task->showAlert(TR("Sent. Waiting for remote confirmation"), 3500);
+}
+
+static void remoteEditorTick() {
+  if (!g_set_modal.root || g_set_modal.kind != SettingsModalKind::NativeRemoteEdit) return;
+  if (!wadaBackend->remoteEditing()) {
+    closeSettingsModal();
+    return;
+  }
+  if (remoteLoaded || !wadaBackend->remoteReady(remoteTarget)) return;
+  remoteLoaded = true;
+  const bool names = wadaBackend->remoteNames();
+  char label[96];
+  snprintf(label, sizeof label, TR("Editing !%08x"), unsigned(remoteTarget));
+  lv_label_set_text(remoteStatus, label);
+  if (names) {
+    const auto& user = wadaBackend->remoteOwner();
+    remoteLong = setField(remoteBody, "Remote long name (24 bytes)", nullptr, 0);
+    remoteShort = setField(remoteBody, "Remote short name (4 bytes)", nullptr, 0);
+    lv_textarea_set_text(remoteLong, user.long_name);
+    lv_textarea_set_text(remoteShort, user.short_name);
+  } else {
+    const auto& radio = wadaBackend->remoteRadio();
+    remoteHop = setField(remoteBody, "Remote hop limit", nullptr, 1);
+    wadaFieldNumber(remoteHop, radio.hop_limit);
+    remotePower = setField(remoteBody, "Remote TX power (dBm)", nullptr, 3);
+    snprintf(label, sizeof label, "%d", int(radio.tx_power));
+    lv_textarea_set_text(remotePower, label);
+    setNote(remoteBody, "Changing region, preset or frequency slot can disconnect this node.");
+    remoteRegion = setDropdownRow(remoteBody, "Remote region", nullptr, wada::regionOptions, radio.region, nullptr);
+    if (radio.use_preset)
+      remotePreset = setDropdownRow(remoteBody, "Remote preset", nullptr, wada::presetOptions, radio.modem_preset, nullptr);
+    else
+      setNote(remoteBody, "Custom modem parameters will be preserved.");
+    remoteSlot = setField(remoteBody, "Remote frequency slot", nullptr, 5);
+    wadaFieldNumber(remoteSlot, radio.channel_num);
+  }
+  setButton(remoteBody, LV_SYMBOL_SAVE, "Apply remote changes", [](lv_event_t*) {
+    hideKb();
+    char prompt[160];
+    snprintf(prompt, sizeof prompt, TR("Update !%08x? The remote node may restart or become unreachable."), unsigned(remoteTarget));
+    showConfirm(prompt, TR("Update node"), applyRemoteEdit);
+  });
+  navMarkDirty();
+}
+
+static void openRemoteEditor(bool names) {
+  const uint32_t number = wadaSelectedNode();
+  if (!wadaBackend || !wadaBackend->beginRemoteEdit(number, names)) {
+    g_lv.task->showAlert(TR("Remote edit unavailable. Check node and pending requests."), 3500);
+    return;
+  }
+  remoteTarget = number;
+  remoteLoaded = false;
+  remoteBody = createSettingsModal(names ? TR("Remote names") : TR("Remote LoRa"), SettingsModalKind::NativeRemoteEdit);
+  lv_obj_set_flex_flow(remoteBody, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_style_pad_row(remoteBody, 8, LV_PART_MAIN);
+  remoteStatus = setNote(remoteBody, "Reading remote settings...");
+}
+
 static void wadaNodeDetails() {
   const uint32_t number = wadaSelectedNode();
   const auto *node = wadaBackend ? wadaBackend->nodeInfo(number) : nullptr;
@@ -24248,6 +24351,10 @@ static void wadaNodeDetails() {
       if (g_lv.task) g_lv.task->showAlert(queued ? TR("Remote LoRa requested") : TR("Could not request remote LoRa"), 2500);
     });
     setNote(body, "Requires admin permission on the remote node.");
+    if (!wadaBackend->isManaged() && !wadaBackend->nodeKeyMismatch(number)) {
+      setButton(body, UI_ICON_INFO, "Edit remote names", [](lv_event_t*) { openRemoteEditor(true); });
+      setButton(body, UI_ICON_INFO, "Edit remote LoRa", [](lv_event_t*) { openRemoteEditor(false); });
+    }
   }
   if (!wadaBackend->canMessage(number)) setNote(body, wadaBackend->directMessageReason(number));
   setButton(body, UI_ICON_REFRESH_CW, "Exchange user info", [](lv_event_t *) { wadaExchangeUserInfo(); });
@@ -84440,6 +84547,7 @@ void UITask::loop() {
   uiCp("ui:ctdirty");
 #if defined(WADA_MESHTASTIC)
   wadaNativeNodeTick();
+  if (wadaBackend) remoteEditorTick();
 #endif
   // A contact was discovered/updated via an advert — possibly while a companion app was connected
   // over BLE (issue #73). FORCE the rebuild: an advert can fill in a name, or refresh an existing

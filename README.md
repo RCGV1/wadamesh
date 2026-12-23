@@ -122,10 +122,26 @@ install options. The upstream web flasher distributes MeshCore builds.
   **Delivered to recipient** requires a recipient acknowledgment. A hashtag
   such as `#LongFast` opens a matching configured channel when the name is
   unique. It never creates a channel or changes a key.
-* **Nodes → contact → Node details → Read remote LoRa settings** requests
-  the peer’s region, preset and hop limit. The peer must authorize this
-  radio as an administrator. This view is read-only. Use a Meshtastic admin
-  client for remote edits.
+
+### Remote administration
+
+The peer must already authorize your radio’s public key as a Meshtastic
+administrator. Exchange node info first and check the peer identity. Editing
+requires a known peer key and an unmanaged local radio with PKI enabled.
+
+1. Open **Nodes → contact → Node details**. **Read remote LoRa settings**
+   shows the current region, preset and hop limit without making changes.
+2. Choose **Edit remote names** for long and short names or **Edit remote LoRa**
+   for hop limit, TX power, region, frequency slot and modem preset. The form
+   loads the peer’s current values. Custom modem parameters are preserved.
+3. Select **Apply remote changes**, check the node ID, then **Update node**.
+   The app requests the values again before showing **Remote settings confirmed**.
+   If an edit expires, reopen the editor to read fresh settings.
+
+**Changing a region, preset or slot can disconnect the peer.** A reboot or
+lost connection can also prevent verification. Check the peer’s settings
+before retrying an unconfirmed change. Other remote configuration, including
+admin keys and channel credentials, still requires a separate Meshtastic client.
 
 ### Build without installing
 
@@ -204,7 +220,9 @@ For a specific screen layout run `python3 scripts/meshtastic.py sim --board crow
 Each profile keeps separate local data. The simulator remembers names and LoRa
 settings under `.meshtastic/sim-data/<board>/`. The default `sim-test` drives
 the UI through edits, a restart, rejected changes, channel messages, DMs,
-delayed acknowledgments and simulated remote admin permission checks. The native selectors above work here too.
+delayed acknowledgments and simulated remote admin permission checks.
+For scripted tests, `scenario allow-remote-edit` enables writes to Sim Alice
+only in the offline fixture. The native selectors above work here too.
 Additional layout names are `t-deck-plus`, `t-deck-pro`, `t-deck-max`,
 `wio-l2`, `attaky`, `crowpanel-35`, `crowpanel-50`, `crowpanel-101`, `sensecap`,
 `tanmatsu`, `tdisplay-amoled` and `tdisplay-lcd`. A layout alone cannot be flashed.

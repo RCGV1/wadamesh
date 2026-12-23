@@ -59,6 +59,15 @@ class WadaMeshtasticBackend : public MeshBackend
     bool nodeSigned(uint32_t node) const;
     bool nodeEncrypted(uint32_t node) const;
     bool requestNodeMetadata(uint32_t node, bool readLoRa = false);
+    bool beginRemoteEdit(uint32_t node, bool names);
+    bool remoteReady(uint32_t node) const;
+    bool remoteEditing() const { return edit.phase != EditPhase::Idle; }
+    bool remoteNames() const { return edit.names; }
+    const meshtastic_User &remoteOwner() const { return edit.user; }
+    const meshtastic_Config_LoRaConfig &remoteRadio() const { return edit.radio; }
+    bool saveRemoteNames(uint32_t node, const char *longName, const char *shortName);
+    bool saveRemoteRadio(uint32_t node, const meshtastic_Config_LoRaConfig &radio);
+    void cancelRemoteEdit();
     const char *nodeStatus(uint32_t node) const;
     bool canEditStatus() const;
     static constexpr size_t statusMaxBytes() { return sizeof(meshtastic_ModuleConfig_StatusMessageConfig::node_status) - 1; }
@@ -138,6 +147,21 @@ class WadaMeshtasticBackend : public MeshBackend
     bool statusConfigKnown = false;
     void onStatus(uint32_t node, const char *text);
     void finishStatusSnapshot();
+    enum class EditPhase { Idle, Reading, Ready, Writing, Verify };
+    struct RemoteEdit {
+        EditPhase phase = EditPhase::Idle;
+        bool names = false;
+        uint32_t node = 0, id = 0, started = 0;
+        uint8_t key[32]{};
+        meshtastic_AdminMessage_session_passkey_t session{};
+        meshtastic_User user{};
+        meshtastic_Config_LoRaConfig radio{};
+    } edit;
+    bool remotePeerValid() const;
+    bool sendRemote(EditPhase phase);
+    bool remoteReply(const meshtastic_MeshPacket &packet);
+    void remoteResult(const char *message);
+    void remoteTick();
     struct MetadataRequest {
         bool readLoRa = false;
         uint32_t id = 0, node = 0, started = 0;
@@ -219,6 +243,6 @@ class WadaMeshtasticBackend : public MeshBackend
     Pending *availableSlot();
     meshtastic_NodeInfo *findNode(uint32_t, bool create = true);
     uint32_t sendData(uint32_t to, uint8_t channel, meshtastic_PortNum port, const uint8_t *, size_t, bool ack,
-                      bool response = false, uint32_t hopLimit = 0);
+                      bool response = false, uint32_t hopLimit = 0, const uint8_t *peerKey = nullptr);
 };
 extern WadaMeshtasticBackend *wadaBackend;

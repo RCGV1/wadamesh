@@ -2,6 +2,7 @@
 #include "UptimeClock.h"
 #include "WadaMeshtasticBackend.h"
 #include "WadaNodeActions.h"
+#include "WadaStatus.h"
 #include "mesh/Throttle.h"
 #include "mesh/generated/meshtastic/portnums.pb.h"
 #include "ui-touch/UITask.h"
@@ -260,6 +261,8 @@ bool WadaMeshtasticBackend::nodeAdmin(const meshtastic_MeshPacket &packet)
 {
     if (packet.to != self || !packet.decoded.request_id)
         return false;
+    if (edit.id && packet.decoded.request_id == edit.id)
+        return remoteReply(packet);
     for (auto &request : metadataRequests)
         if (request.id == packet.decoded.request_id && request.node == packet.from) {
             if ((request.readLoRa || !owner.is_licensed) &&
@@ -300,6 +303,8 @@ bool WadaMeshtasticBackend::nodeAdmin(const meshtastic_MeshPacket &packet)
 }
 void WadaMeshtasticBackend::nodeRequestFailure(uint32_t id, const char *reason)
 {
+    if (id && id == edit.id)
+        remoteResult(reason);
     for (auto &request : metadataRequests)
         if (id && request.id == id) {
             char message[200];
@@ -400,4 +405,158 @@ void WadaMeshtasticBackend::traceFailure(uint32_t id, const char *reason)
         events->beTerminalLine(message);
     if (wadaUi)
         wadaUi->onMeshtasticTrace(message);
+}
+
+// One edit at a time. The remote firmware authorizes the read and supplies
+// the short-lived session passkey. Never expose it in the UI or history.
+bool WadaMeshtasticBackend::remotePeerValid() const
+{
+    const auto *n = nodeInfo(edit.node);
+    return configured && !managed && !owner.is_licensed && n && canMessage(edit.node) &&
+           !nodeKeyMismatch(edit.node) && n->user.public_key.size == 32 &&
+           !memcmp(n->user.public_key.bytes, edit.key, 32);
+}
+
+bool WadaMeshtasticBackend::remoteReady(uint32_t node) const
+{
+    return edit.phase == EditPhase::Ready && node == edit.node && remotePeerValid() &&
+           !Throttle::hasElapsed(edit.started, 120000);
+}
+
+void WadaMeshtasticBackend::cancelRemoteEdit()
+{
+    if (edit.phase == EditPhase::Ready || edit.phase == EditPhase::Reading)
+        edit = {};
+}
+
+void WadaMeshtasticBackend::remoteResult(const char *message)
+{
+    char line[160];
+    snprintf(line, sizeof line, "!%08x: %s", unsigned(edit.node), message);
+    edit = {};
+    if (events)
+        events->beTerminalLine(line);
+    if (wadaUi)
+        wadaUi->showAlert(line, 5500);
+}
+
+void WadaMeshtasticBackend::remoteTick()
+{
+    if (edit.phase == EditPhase::Idle)
+        return;
+    if (!remotePeerValid())
+        remoteResult("Remote session closed. Check node identity and reconnect.");
+    else if (Throttle::hasElapsed(edit.started, 120000))
+        remoteResult(edit.phase == EditPhase::Ready ? "Edit expired. Read again." : "No remote confirmation. Read again.");
+}
+
+bool WadaMeshtasticBackend::beginRemoteEdit(uint32_t node, bool names)
+{
+    const auto *peer = nodeInfo(node);
+    if (!peer || edit.phase != EditPhase::Idle || peer->user.public_key.size != 32)
+        return false;
+    edit.node = node;
+    edit.names = names;
+    memcpy(edit.key, peer->user.public_key.bytes, 32);
+    if (sendRemote(EditPhase::Reading))
+        return true;
+    edit = {};
+    return false;
+}
+
+bool WadaMeshtasticBackend::sendRemote(EditPhase phase)
+{
+    if (!remotePeerValid())
+        return false;
+    meshtastic_AdminMessage a{};
+    const bool write = phase == EditPhase::Writing;
+    if (write) {
+        a.session_passkey = edit.session;
+        if (edit.names) {
+            a.which_payload_variant = meshtastic_AdminMessage_set_owner_tag;
+            a.set_owner = edit.user;
+        } else {
+            a.which_payload_variant = meshtastic_AdminMessage_set_config_tag;
+            a.set_config.which_payload_variant = meshtastic_Config_lora_tag;
+            a.set_config.payload_variant.lora = edit.radio;
+        }
+    } else if (edit.names) {
+        a.which_payload_variant = meshtastic_AdminMessage_get_owner_request_tag;
+        a.get_owner_request = true;
+    } else {
+        a.which_payload_variant = meshtastic_AdminMessage_get_config_request_tag;
+        a.get_config_request = meshtastic_AdminMessage_ConfigType_LORA_CONFIG;
+    }
+    uint8_t bytes[233];
+    auto stream = pb_ostream_from_buffer(bytes, sizeof bytes);
+    if (!pb_encode(&stream, meshtastic_AdminMessage_fields, &a))
+        return false;
+    const auto id = sendData(edit.node, primaryIndex(), meshtastic_PortNum_ADMIN_APP, bytes, stream.bytes_written,
+                             true, !write, 0, edit.key);
+    if (!id)
+        return false;
+    edit.id = id;
+    edit.phase = phase;
+    edit.started = Time::getMillis();
+    edit.session = {};
+    return true;
+}
+
+bool WadaMeshtasticBackend::remoteReply(const meshtastic_MeshPacket &p)
+{
+    if ((edit.phase != EditPhase::Reading && edit.phase != EditPhase::Verify) || p.from != edit.node ||
+        !remotePeerValid() || !p.pki_encrypted || p.public_key.size != 32 || memcmp(p.public_key.bytes, edit.key, 32))
+        return false;
+    meshtastic_AdminMessage a{};
+    auto stream = pb_istream_from_buffer(p.decoded.payload.bytes, p.decoded.payload.size);
+    if (!pb_decode(&stream, meshtastic_AdminMessage_fields, &a))
+        return false;
+    bool matches;
+    if (edit.names) {
+        if (a.which_payload_variant != meshtastic_AdminMessage_get_owner_response_tag)
+            return false;
+        const auto &v = a.get_owner_response;
+        matches = !strcmp(edit.user.long_name, v.long_name) && !strcmp(edit.user.short_name, v.short_name);
+        edit.user = v;
+    } else {
+        if (a.which_payload_variant != meshtastic_AdminMessage_get_config_response_tag ||
+            a.get_config_response.which_payload_variant != meshtastic_Config_lora_tag)
+            return false;
+        const auto &v = a.get_config_response.payload_variant.lora;
+        matches = edit.radio.region == v.region && edit.radio.modem_preset == v.modem_preset &&
+                  edit.radio.use_preset == v.use_preset && edit.radio.hop_limit == v.hop_limit &&
+                  edit.radio.tx_power == v.tx_power && edit.radio.channel_num == v.channel_num;
+        edit.radio = v;
+    }
+    if (edit.phase == EditPhase::Verify)
+        remoteResult(matches ? "Remote settings confirmed" : "Remote values differ. Read again.");
+    else if (a.session_passkey.size != 8)
+        remoteResult("No admin session. Cannot edit.");
+    else {
+        edit.session = a.session_passkey;
+        edit.phase = EditPhase::Ready;
+        edit.id = 0;
+    }
+    return true;
+}
+
+bool WadaMeshtasticBackend::saveRemoteNames(uint32_t node, const char *longName, const char *shortName)
+{
+    if (!remoteReady(node) || !edit.names || !wada::statusVisible(longName) || !wada::statusVisible(shortName) ||
+        !wada::statusText(longName, 24, true) || !wada::statusText(shortName, 4, true))
+        return false;
+    strcpy(edit.user.long_name, longName);
+    strcpy(edit.user.short_name, shortName);
+    return sendRemote(EditPhase::Writing);
+}
+
+bool WadaMeshtasticBackend::saveRemoteRadio(uint32_t node, const meshtastic_Config_LoRaConfig &radio)
+{
+    if (!remoteReady(node) || edit.names || radio.hop_limit > 7 || radio.tx_power < -9 || radio.tx_power > 30 ||
+        radio.channel_num > 65535 || !wada::supportedRegion(radio.region) ||
+        (radio.region != edit.radio.region && regionLicensedOnly(radio.region)) ||
+        (radio.use_preset && !validPreset(radio.region, radio.modem_preset)))
+        return false;
+    edit.radio = radio;
+    return sendRemote(EditPhase::Writing);
 }

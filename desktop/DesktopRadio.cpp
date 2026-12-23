@@ -46,7 +46,10 @@ meshtastic_LoRaRegionPresetMap presetMap{};
 std::map<std::string, uint32_t> counts;
 uint32_t packetId = 0x60000000, excludedModules = 0, lastRequest = 0, lastPort = 0, lastAdmin = 0;
 uint32_t lastTextTo = 0, lastTextChannel = 0, lastTelemetry = 0, lastBroadcastHop = 0;
-bool allowRemoteRead = false, welcomed = false, broadcastWantResponse = false, externalPower = false;
+meshtastic_Config_LoRaConfig peerRadio{};
+meshtastic_User peerOwner{};
+uint64_t simulatedSession = 0;
+bool ignoreRemoteWrite = false, allowRemoteWrite = false, allowRemoteRead = false, welcomed = false, broadcastWantResponse = false, externalPower = false;
 std::string version = "2.8.2.desktop-sim", nextText = "normal", nextPacket = "normal", telemetryMode = "normal";
 std::string lastError, lastText, powerState = "running", scenarioName = "normal";
 std::optional<meshtastic_MeshPacket> delayedAck;
@@ -608,9 +611,43 @@ void admin(const meshtastic_MeshPacket &p)
     lastAdmin = a.which_payload_variant;
     const bool remoteRead = p.to != self && a.which_payload_variant == meshtastic_AdminMessage_get_config_request_tag &&
                             a.get_config_request == meshtastic_AdminMessage_ConfigType_LORA_CONFIG;
-    if (remoteRead || a.which_payload_variant == meshtastic_AdminMessage_get_device_metadata_request_tag) {
-        ++counts[remoteRead ? "remote_reads" : "metadata_requests"];
-        if (remoteRead && (!allowRemoteRead || p.to != peer)) {
+    const bool remoteNames = p.to != self && a.which_payload_variant == meshtastic_AdminMessage_get_owner_request_tag;
+    const bool writeNames = a.which_payload_variant == meshtastic_AdminMessage_set_owner_tag;
+    const bool writeRadio = a.which_payload_variant == meshtastic_AdminMessage_set_config_tag &&
+                            a.set_config.which_payload_variant == meshtastic_Config_lora_tag;
+    if (p.to != self && (writeNames || writeRadio)) {
+        auto *n = find(p.to);
+        if (!allowRemoteWrite || p.to != peer || !n || !p.pki_encrypted || p.public_key.size != 32 ||
+            memcmp(n->user.public_key.bytes, p.public_key.bytes, 32)) {
+            fail(p, meshtastic_Routing_Error_NOT_AUTHORIZED, "Simulated admin permission denied");
+            return;
+        }
+        if (!simulatedSession || a.session_passkey.size != 8 || memcmp(a.session_passkey.bytes, &simulatedSession, 8)) {
+            fail(p, meshtastic_Routing_Error_ADMIN_BAD_SESSION_KEY, "Simulated admin session expired");
+            return;
+        }
+        if (ignoreRemoteWrite) {
+            // Model a transport ACK followed by firmware retaining the original values.
+            ignoreRemoteWrite = false;
+            route(p);
+            return;
+        }
+        if (writeNames) {
+            peerOwner = a.set_owner;
+        } else {
+            if (!validLora(a.set_config.payload_variant.lora)) {
+                fail(p, meshtastic_Routing_Error_BAD_REQUEST, "Invalid remote LoRa");
+                return;
+            }
+            peerRadio = a.set_config.payload_variant.lora;
+        }
+        ++counts["remote_writes"];
+        route(p);
+        return;
+    }
+    if (remoteRead || remoteNames || a.which_payload_variant == meshtastic_AdminMessage_get_device_metadata_request_tag) {
+        ++counts[(remoteRead || remoteNames) ? "remote_reads" : "metadata_requests"];
+        if ((remoteRead || remoteNames) && (!allowRemoteRead || p.to != peer)) {
             fail(p, meshtastic_Routing_Error_NOT_AUTHORIZED, "Simulated admin permission denied");
             return;
         }
@@ -620,14 +657,18 @@ void admin(const meshtastic_MeshPacket &p)
             return;
         }
         meshtastic_AdminMessage m{};
-        if (remoteRead) {
+        if (remoteRead || remoteNames) {
+            ++simulatedSession;
+            m.session_passkey.size = sizeof simulatedSession;
+            memcpy(m.session_passkey.bytes, &simulatedSession, sizeof simulatedSession);
+        }
+        if (remoteNames) {
+            m.which_payload_variant = meshtastic_AdminMessage_get_owner_response_tag;
+            m.get_owner_response = peerOwner;
+        } else if (remoteRead) {
             m.which_payload_variant = meshtastic_AdminMessage_get_config_response_tag;
             m.get_config_response.which_payload_variant = meshtastic_Config_lora_tag;
-            auto &remote = m.get_config_response.payload_variant.lora;
-            remote.use_preset = true;
-            remote.region = meshtastic_Config_LoRaConfig_RegionCode_US;
-            remote.modem_preset = meshtastic_Config_LoRaConfig_ModemPreset_LONG_FAST;
-            remote.hop_limit = 6;
+            m.get_config_response.payload_variant.lora = peerRadio;
         } else {
             m.which_payload_variant = meshtastic_AdminMessage_get_device_metadata_response_tag;
             snprintf(m.get_device_metadata_response.firmware_version, sizeof m.get_device_metadata_response.firmware_version,
@@ -1138,7 +1179,8 @@ void desktopRadioInit(const std::string &dataDir)
     welcomed = false;
     lastRequest = lastPort = lastAdmin = lastTelemetry = lastBroadcastHop = excludedModules = 0;
     version = "2.8.2.desktop-sim";
-    allowRemoteRead = false;
+    simulatedSession = 0;
+    ignoreRemoteWrite = allowRemoteRead = allowRemoteWrite = false;
     nextText = nextPacket = telemetryMode = scenarioName = "normal";
     lastError.clear();
     lastTextTo = lastTextChannel = 0;
@@ -1204,6 +1246,10 @@ void desktopRadioInit(const std::string &dataDir)
         nodes.push_back(n);
     }
     makePresetMap();
+    peerOwner = find(peer)->user;
+    peerRadio = lora;
+    peerRadio.hop_limit = 6;
+    counts["remote_writes"] = 0;
     restoreProfile();
     heardSlots[self] = heardSlots[peer] = currentSlot();
     refreshHeard();
@@ -1377,6 +1423,13 @@ std::string desktopSimulationState()
     last["broadcast_hop_limit"] = lastBroadcastHop;
     last["broadcast_want_response"] = broadcastWantResponse;
     last["error"] = lastError;
+    doc["remote"]["long_name"] = peerOwner.long_name;
+    doc["remote"]["short_name"] = peerOwner.short_name;
+    doc["remote"]["hop_limit"] = peerRadio.hop_limit;
+    doc["remote"]["tx_power"] = peerRadio.tx_power;
+    doc["remote"]["region"] = wada::regionName(peerRadio.region);
+    doc["remote"]["slot"] = peerRadio.channel_num;
+    doc["remote"]["preset"] = wada::presetName(peerRadio.modem_preset);
     last["text_to"] = lastTextTo;
     last["text_channel"] = lastTextChannel;
     last["text"] = lastText;
@@ -1452,6 +1505,13 @@ bool desktopSimulationScenario(const char *name)
         delayedAck.reset();
     } else if (mode == "allow-remote-read" || mode == "deny-remote-read") {
         allowRemoteRead = mode == "allow-remote-read";
+        allowRemoteWrite = false;
+    } else if (mode == "allow-remote-edit") {
+        allowRemoteRead = allowRemoteWrite = true;
+    } else if (mode == "ignore-remote-write") {
+        ignoreRemoteWrite = true;
+    } else if (mode == "expire-remote-edit") {
+        ++simulatedSession;
     } else if (mode == "managed" || mode == "unmanaged") {
         security.is_managed = mode == "managed";
         publishConfig();

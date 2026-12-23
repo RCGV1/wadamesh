@@ -125,6 +125,7 @@ void WadaMeshtasticBackend::loop(uint32_t now)
     for (unsigned budget = 0; budget < 12 && client.hasData(); ++budget)
         onRadio(client.receive());
     nodeActions();
+    remoteTick();
     for (auto &request : explicitRemovals)
         if (request.id && Throttle::hasElapsed(request.started, 5 * 60 * 1000))
             explicitRemovalFailure(request.id, "No confirmation was received");
@@ -527,6 +528,15 @@ void WadaMeshtasticBackend::onPacket(const meshtastic_MeshPacket &p)
     if (d.portnum == meshtastic_PortNum_ROUTING_APP) {
         meshtastic_Routing routing = {};
         if (decode(d, meshtastic_Routing_fields, routing) && routing.which_variant == meshtastic_Routing_error_reason_tag) {
+            if (edit.id && d.request_id == edit.id && p.to == self && (p.from == self || p.from == edit.node)) {
+                if (routing.error_reason != meshtastic_Routing_Error_NONE)
+                    remoteResult(WadaDelivery::label(Delivery::Failed, uint8_t(routing.error_reason)));
+                else if (edit.phase == EditPhase::Writing && p.from == edit.node &&
+                         p.ack_proof_status != meshtastic_MeshPacket_AckProofStatus_ACK_PROOF_INVALID &&
+                         !sendRemote(EditPhase::Verify))
+                    remoteResult("Remote change unconfirmed. Read the node again.");
+                return;
+            }
             if (p.to == self && p.from && routing.error_reason != meshtastic_Routing_Error_NONE) {
                 telemetryFailure(d.request_id, WadaDelivery::label(Delivery::Failed, uint8_t(routing.error_reason)));
                 nodeRequestFailure(d.request_id, WadaDelivery::label(Delivery::Failed, uint8_t(routing.error_reason)));
@@ -750,7 +760,7 @@ void WadaMeshtasticBackend::onPacket(const meshtastic_MeshPacket &p)
     }
 }
 uint32_t WadaMeshtasticBackend::sendData(uint32_t to, uint8_t channel, meshtastic_PortNum port, const uint8_t *bytes, size_t len,
-                                         bool ack, bool response, uint32_t hopLimit)
+                                         bool ack, bool response, uint32_t hopLimit, const uint8_t *peerKey)
 {
     if (!configured || !to || channel >= 8 || len > sizeof(meshtastic_Data{}.payload.bytes))
         return 0;
@@ -758,6 +768,11 @@ uint32_t WadaMeshtasticBackend::sendData(uint32_t to, uint8_t channel, meshtasti
     tr.which_payload_variant = meshtastic_ToRadio_packet_tag;
     auto &p = tr.packet;
     p.to = to;
+    if (peerKey) {
+        p.pki_encrypted = true;
+        p.public_key.size = 32;
+        memcpy(p.public_key.bytes, peerKey, 32);
+    }
     p.channel = channel;
     p.id = newId();
     p.want_ack = ack;
