@@ -36,7 +36,7 @@ bool exposed(lv_obj_t *o)
     }
     return true;
 }
-std::vector<lv_obj_t *> objects()
+std::vector<lv_obj_t *> objects(bool includeSystem = false)
 {
     lv_obj_update_layout(lv_scr_act());
     lv_obj_update_layout(lv_layer_top());
@@ -51,6 +51,10 @@ std::vector<lv_obj_t *> objects()
     };
     walk(walk, lv_scr_act());
     walk(walk, lv_layer_top());
+    if (includeSystem) {
+        lv_obj_update_layout(lv_layer_sys());
+        walk(walk, lv_layer_sys());
+    }
     return out;
 }
 const char *kind(lv_obj_t *o)
@@ -237,7 +241,7 @@ bool desktopUiCommand(const std::string &cmd, std::istream &in, const std::strin
     if (cmd == "expect-text" || cmd == "expect-no-text") {
         auto value = arg(in);
         bool found = false;
-        for (auto *o : objects())
+        for (auto *o : objects(true))
             if (text(o) == value)
                 found = true;
         if (found != (cmd == "expect-text"))

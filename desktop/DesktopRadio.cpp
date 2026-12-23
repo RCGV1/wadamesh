@@ -17,6 +17,8 @@
 #include <cstring>
 #include <ctime>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <optional>
 #include <pb_decode.h>
@@ -43,11 +45,12 @@ meshtastic_ModuleConfig_StatusMessageConfig ownStatus{};
 meshtastic_LoRaRegionPresetMap presetMap{};
 std::map<std::string, uint32_t> counts;
 uint32_t packetId = 0x60000000, excludedModules = 0, lastRequest = 0, lastPort = 0, lastAdmin = 0;
-uint32_t lastTelemetry = 0, lastBroadcastHop = 0;
-bool welcomed = false, broadcastWantResponse = false, externalPower = false;
+uint32_t lastTextTo = 0, lastTextChannel = 0, lastTelemetry = 0, lastBroadcastHop = 0;
+bool allowRemoteRead = false, welcomed = false, broadcastWantResponse = false, externalPower = false;
 std::string version = "2.8.2.desktop-sim", nextText = "normal", nextPacket = "normal", telemetryMode = "normal";
 std::string lastError, lastText, powerState = "running", scenarioName = "normal";
 std::optional<meshtastic_MeshPacket> delayedAck;
+std::filesystem::path profileDir;
 
 template <class T> std::vector<uint8_t> encode(const T &v, const pb_msgdesc_t *fields)
 {
@@ -427,6 +430,50 @@ bool validLora(const meshtastic_Config_LoRaConfig &v)
     }
     return true;
 }
+// Keep only the simulated identity and LoRa settings in the selected simulator profile.
+// Never serialize the complete admin stream (it can include Wi-Fi credentials and keys).
+template <class T> bool profileFile(const char *name, T &value, const pb_msgdesc_t *fields, bool save)
+{
+    if (profileDir.empty())
+        return save; // Standalone protocol tests have no persistent profile.
+    const auto path = profileDir / name;
+    if (!save) {
+        std::ifstream file(path, std::ios::binary);
+        uint8_t bytes[2048];
+        file.read(reinterpret_cast<char *>(bytes), sizeof bytes);
+        if (!file.eof() || file.gcount() <= 0)
+            return false;
+        auto input = pb_istream_from_buffer(bytes, file.gcount());
+        return pb_decode(&input, fields, &value);
+    }
+    const auto bytes = encode(value, fields);
+    std::error_code error;
+    std::filesystem::create_directories(path.parent_path(), error);
+    if (error || bytes.empty())
+        return false;
+    const auto temp = path.string() + ".tmp";
+    std::ofstream file(temp, std::ios::binary | std::ios::trunc);
+    file.write(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+    file.close();
+    return file && std::rename(temp.c_str(), path.c_str()) == 0;
+}
+void restoreProfile()
+{
+    meshtastic_User saved{};
+    auto &user = find(self)->user;
+    if (profileFile("sim-owner.pb", saved, meshtastic_User_fields, false) &&
+        wada::statusVisible(saved.long_name) && wada::statusText(saved.long_name, 24, true) &&
+        wada::statusText(saved.short_name, 4, true)) {
+        strcpy(user.long_name, saved.long_name);
+        strcpy(user.short_name, saved.short_name);
+        user.is_licensed = saved.is_licensed;
+        user.has_is_unmessagable = saved.has_is_unmessagable;
+        user.is_unmessagable = saved.is_unmessagable;
+    }
+    meshtastic_Config_LoRaConfig radio{};
+    if (profileFile("sim-lora.pb", radio, meshtastic_Config_LoRaConfig_fields, false) && validLora(radio))
+        lora = radio;
+}
 void applyEuPresetRegion()
 {
     if (!lora.use_preset || (lora.region != meshtastic_Config_LoRaConfig_RegionCode_EU_868 &&
@@ -448,8 +495,15 @@ bool writeConfig(const meshtastic_Config &c)
     case meshtastic_Config_lora_tag:
         if (!validLora(c.payload_variant.lora))
             return false;
-        lora = c.payload_variant.lora;
-        applyEuPresetRegion();
+        {
+            const auto previous = lora;
+            lora = c.payload_variant.lora;
+            applyEuPresetRegion();
+            if (!profileFile("sim-lora.pb", lora, meshtastic_Config_LoRaConfig_fields, true)) {
+                lora = previous;
+                return false;
+            }
+        }
         repairChannels();
         ++counts["lora_writes"];
         break;
@@ -552,19 +606,35 @@ void admin(const meshtastic_MeshPacket &p)
         return;
     }
     lastAdmin = a.which_payload_variant;
-    if (a.which_payload_variant == meshtastic_AdminMessage_get_device_metadata_request_tag) {
-        ++counts["metadata_requests"];
+    const bool remoteRead = p.to != self && a.which_payload_variant == meshtastic_AdminMessage_get_config_request_tag &&
+                            a.get_config_request == meshtastic_AdminMessage_ConfigType_LORA_CONFIG;
+    if (remoteRead || a.which_payload_variant == meshtastic_AdminMessage_get_device_metadata_request_tag) {
+        ++counts[remoteRead ? "remote_reads" : "metadata_requests"];
+        if (remoteRead && (!allowRemoteRead || p.to != peer)) {
+            fail(p, meshtastic_Routing_Error_NOT_AUTHORIZED, "Simulated admin permission denied");
+            return;
+        }
         auto *n = find(p.to);
         if (!n) {
             fail(p, meshtastic_Routing_Error_NO_RESPONSE, "Unknown simulated node");
             return;
         }
         meshtastic_AdminMessage m{};
-        m.which_payload_variant = meshtastic_AdminMessage_get_device_metadata_response_tag;
-        snprintf(m.get_device_metadata_response.firmware_version, sizeof m.get_device_metadata_response.firmware_version,
-                 "2.8.2.sim-peer");
-        m.get_device_metadata_response.hw_model = n->user.hw_model;
-        m.get_device_metadata_response.hasPKC = m.get_device_metadata_response.has_xeddsa = true;
+        if (remoteRead) {
+            m.which_payload_variant = meshtastic_AdminMessage_get_config_response_tag;
+            m.get_config_response.which_payload_variant = meshtastic_Config_lora_tag;
+            auto &remote = m.get_config_response.payload_variant.lora;
+            remote.use_preset = true;
+            remote.region = meshtastic_Config_LoRaConfig_RegionCode_US;
+            remote.modem_preset = meshtastic_Config_LoRaConfig_ModemPreset_LONG_FAST;
+            remote.hop_limit = 6;
+        } else {
+            m.which_payload_variant = meshtastic_AdminMessage_get_device_metadata_response_tag;
+            snprintf(m.get_device_metadata_response.firmware_version, sizeof m.get_device_metadata_response.firmware_version,
+                     "2.8.2.sim-peer");
+            m.get_device_metadata_response.hw_model = n->user.hw_model;
+            m.get_device_metadata_response.hasPKC = m.get_device_metadata_response.has_xeddsa = true;
+        }
         auto value = reply(p, meshtastic_PortNum_ADMIN_APP);
         // Simulated verified-decrypt facts, never a cryptographic validation result.
         value.pki_encrypted = n->user.public_key.size == 32;
@@ -592,7 +662,7 @@ void admin(const meshtastic_MeshPacket &p)
             fail(p, meshtastic_Routing_Error_BAD_REQUEST, "Invalid name byte length");
             return;
         }
-        auto &o = find(self)->user;
+        auto o = find(self)->user;
         if (a.set_owner.long_name[0])
             strcpy(o.long_name, a.set_owner.long_name);
         if (a.set_owner.short_name[0])
@@ -601,6 +671,11 @@ void admin(const meshtastic_MeshPacket &p)
         if (a.set_owner.has_is_unmessagable)
             o.is_unmessagable = a.set_owner.is_unmessagable;
         o.is_licensed = a.set_owner.is_licensed;
+        if (!profileFile("sim-owner.pb", o, meshtastic_User_fields, true)) {
+            fail(p, meshtastic_Routing_Error_BAD_REQUEST, "Cannot save simulated profile");
+            return;
+        }
+        find(self)->user = o;
         ++counts["owner_writes"];
         node(*find(self));
         break;
@@ -930,6 +1005,8 @@ void outgoing(const meshtastic_MeshPacket &p)
         return;
     }
     ++counts["text_sends"];
+    lastTextTo = p.to;
+    lastTextChannel = p.channel;
     lastText.assign(reinterpret_cast<const char *>(p.decoded.payload.bytes), p.decoded.payload.size);
     uint8_t identity[32]{};
     const bool have = p.channel < 8 && wada::channelIdentity(channels.data(), lora, p.channel, identity);
@@ -1040,8 +1117,9 @@ void makePresetMap()
     presetMap.region_groups[33] = {meshtastic_Config_LoRaConfig_RegionCode_LORA_24, 0};
 }
 } // namespace
-void desktopRadioInit()
+void desktopRadioInit(const std::string &dataDir)
 {
+    profileDir = dataDir;
     server = PacketServer::init();
     output.clear();
     nodes.clear();
@@ -1060,8 +1138,10 @@ void desktopRadioInit()
     welcomed = false;
     lastRequest = lastPort = lastAdmin = lastTelemetry = lastBroadcastHop = excludedModules = 0;
     version = "2.8.2.desktop-sim";
+    allowRemoteRead = false;
     nextText = nextPacket = telemetryMode = scenarioName = "normal";
     lastError.clear();
+    lastTextTo = lastTextChannel = 0;
     lastText.clear();
     powerState = "running";
     delayedAck.reset();
@@ -1123,9 +1203,10 @@ void desktopRadioInit()
         n.position.time = time(nullptr);
         nodes.push_back(n);
     }
+    makePresetMap();
+    restoreProfile();
     heardSlots[self] = heardSlots[peer] = currentSlot();
     refreshHeard();
-    makePresetMap();
     statuses[peer] = "Simulated peer - no radio";
     for (const char *name : {"snapshots",
                              "packets",
@@ -1296,6 +1377,8 @@ std::string desktopSimulationState()
     last["broadcast_hop_limit"] = lastBroadcastHop;
     last["broadcast_want_response"] = broadcastWantResponse;
     last["error"] = lastError;
+    last["text_to"] = lastTextTo;
+    last["text_channel"] = lastTextChannel;
     last["text"] = lastText;
     auto chs = doc["channels"].to<JsonArray>();
     for (unsigned i = 0; i < channels.size(); ++i) {
@@ -1367,6 +1450,8 @@ bool desktopSimulationScenario(const char *name)
         echoText(*delayedAck);
         ++counts[delayedAck->to == broadcast ? "relay_confirmations" : "recipient_confirmations"];
         delayedAck.reset();
+    } else if (mode == "allow-remote-read" || mode == "deny-remote-read") {
+        allowRemoteRead = mode == "allow-remote-read";
     } else if (mode == "managed" || mode == "unmanaged") {
         security.is_managed = mode == "managed";
         publishConfig();

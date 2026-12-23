@@ -57,9 +57,9 @@ static bool wadaManagedSettings()
 static void wadaSaveIdentity(lv_event_t *)
 {
     const char *longName = lv_textarea_get_text(wadaLongName), *shortName = lv_textarea_get_text(wadaShortName);
-    if (!wada::statusVisible(longName) || !wada::statusText(longName, wada::longNameMaxBytes, true) ||
+    if (!wada::statusVisible(longName) || !wada::statusVisible(shortName) || !wada::statusText(longName, wada::longNameMaxBytes, true) ||
         !wada::statusText(shortName, sizeof(wadaBackend->ownUser().short_name) - 1, true)) {
-        g_lv.task->showAlert("Use a nonblank long name up to 24 UTF-8 bytes and short name up to 4", 2600);
+        g_lv.task->showAlert("Both names required. Long: 24 UTF-8 bytes max, short: 4", 2600);
         return;
     }
     wadaBeforeChange();

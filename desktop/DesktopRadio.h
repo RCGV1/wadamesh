@@ -3,7 +3,7 @@
 #include <string>
 
 // Local official-protobuf fixture; no hardware, network or native cryptography.
-void desktopRadioInit();
+void desktopRadioInit(const std::string &dataDir = {});
 void desktopRadioLoop();
 std::string desktopSimulationState();
 bool desktopSimulationScenario(const char *name);

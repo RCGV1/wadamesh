@@ -271,7 +271,7 @@ def test_host():
 def test_sim(options):
     simulator = sim_build(options)
     if options.board == 't-deck':
-        for name in ['run_fixture_protocol.py', 'run_keyboard_input.py']:
+        for name in ['run_fixture_protocol.py', 'run_keyboard_input.py', 'run_interactions.py']:
             run([sys.executable, ROOT / 'desktop/tests' / name])
     folder = CACHE / ('sim-check-' + str(time.time_ns()))
     folder.mkdir()

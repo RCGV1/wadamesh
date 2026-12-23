@@ -39,8 +39,8 @@ The browser offers 28 MeshCore variants on the beta channel, including Attaky
 v1.9, T-Watch S3 and the legacy ESP-AT T-Display P4 variants. On P4, match
 the existing C6 firmware. The installer does not convert the C6. Use the
 [Tanmatsu launcher](TANMATSU_SIDELOAD.md) or [Cardputer Zero Linux package](https://github.com/ALLFATHER-BV/wadamesh/blob/main/CARDPUTER_ZERO.md)
-for those platforms. **Try the simulator** opens an interactive tour of recorded
-screens. The [desktop simulator](#run-the-offline-simulator) runs the UI code.
+for those platforms. **Preview screens** opens a tour of recorded screens. You cannot edit
+settings there. The [desktop simulator](#run-the-offline-simulator) runs the UI code.
 
 ### Downloadable installer
 
@@ -108,6 +108,24 @@ The T-Deck Pro and Max, Wio Tracker L2,
 Attaky, SenseCAP, CrowPanel, T-Display P4 and Tanmatsu have no dedicated native
 WadaMesh target yet. Use the [MeshCore matrix](DEVICES.md) for their existing
 install options. The upstream web flasher distributes MeshCore builds.
+
+### Check a Meshtastic installation
+
+* In **Settings → Profile**, enter both names and tap **Apply names**. The
+  limits are 24 UTF-8 bytes for the long name and 4 for the short name.
+* In **Settings → LoRa**, select your region and a compatible preset, then
+  choose **Apply LoRa settings**. Wait for the radio readback. If the values
+  differ, reopen the page to see what the radio accepted. Check again after a
+  restart to verify storage. Managed nodes restrict local changes.
+* In **Chats**, open a channel to broadcast. **Delivered to mesh** indicates a
+  relay heard the message. For a DM, choose **Nodes → contact → Message**.
+  **Delivered to recipient** requires a recipient acknowledgment. A hashtag
+  such as `#LongFast` opens a matching configured channel when the name is
+  unique. It never creates a channel or changes a key.
+* **Nodes → contact → Node details → Read remote LoRa settings** requests
+  the peer’s region, preset and hop limit. The peer must authorize this
+  radio as an administrator. This view is read-only. Use a Meshtastic admin
+  client for remote edits.
 
 ### Build without installing
 
@@ -183,7 +201,10 @@ emulate each board’s peripherals. The local radio fixture exercises the shared
 UI and native adapter without real RF, routing or cryptography.
 
 For a specific screen layout run `python3 scripts/meshtastic.py sim --board crowpanel-101`.
-Each profile keeps separate local data. The native selectors above work here too.
+Each profile keeps separate local data. The simulator remembers names and LoRa
+settings under `.meshtastic/sim-data/<board>/`. The default `sim-test` drives
+the UI through edits, a restart, rejected changes, channel messages, DMs,
+delayed acknowledgments and simulated remote admin permission checks. The native selectors above work here too.
 Additional layout names are `t-deck-plus`, `t-deck-pro`, `t-deck-max`,
 `wio-l2`, `attaky`, `crowpanel-35`, `crowpanel-50`, `crowpanel-101`, `sensecap`,
 `tanmatsu`, `tdisplay-amoled` and `tdisplay-lcd`. A layout alone cannot be flashed.

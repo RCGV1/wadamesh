@@ -24242,6 +24242,13 @@ static void wadaNodeDetails() {
     const bool queued = wadaBackend && wadaBackend->requestNodeMetadata(wadaSelectedNode());
     if (g_lv.task) g_lv.task->showAlert(queued ? TR("Node metadata requested") : TR("Could not request node metadata"), 2500);
   });
+  if (hasPublicKey && !wadaBackend->ownUser().is_licensed && wadaBackend->canMessage(number)) {
+    setButton(body, UI_ICON_INFO, "Read remote LoRa settings", [](lv_event_t*) {
+      const bool queued = wadaBackend && wadaBackend->requestNodeMetadata(wadaSelectedNode(), true);
+      if (g_lv.task) g_lv.task->showAlert(queued ? TR("Remote LoRa requested") : TR("Could not request remote LoRa"), 2500);
+    });
+    setNote(body, "Requires admin permission on the remote node.");
+  }
   if (!wadaBackend->canMessage(number)) setNote(body, wadaBackend->directMessageReason(number));
   setButton(body, UI_ICON_REFRESH_CW, "Exchange user info", [](lv_event_t *) { wadaExchangeUserInfo(); });
   setButton(body, LV_SYMBOL_BATTERY_3, "Telemetry", [](lv_event_t *) { wadaTelemetryPicker(wadaSelectedNode()); });
@@ -47765,10 +47772,6 @@ static bool chatFirstUrl(const char* s, char* out, int cap) {
 // Find a channel-sized #word (including hyphens) outside @[...] mentions and URL fragments.
 // Return its half-open byte span, including the leading '#'.
 static bool chatHashtagSpan(const char* text, int from, int* start, int* end) {
-#if defined(WADA_MESHTASTIC)
-  (void)text; (void)from; (void)start; (void)end;
-  return false;
-#endif
   return ChatHashtag::span(text, from, start, end);
 }
 // ---- QR popup: a scannable QR of a URL ----
@@ -60852,6 +60855,8 @@ static void openThreadDetailByIdx(int idx, bool channel) {
   refreshChatDetailAsync(p);   // AFTER un-hiding so bubbles measure correctly and the open-scroll reaches the newest message
 #if defined(HAS_TDECK_KEYBOARD) || defined(HAS_TDECK_PRO) || defined(HAS_M9_KEYBOARD)
   focusChatComposerOnOpen(&p);  // physical keyboard: auto-focus the composer so typing goes straight in
+#elif defined(WADA_DESKTOP)
+  showKb(&p, false);
 #elif defined(HAS_TANMATSU)
   navMarkDirty();      // keypad nav: rebuild the focus group onto the chat overlay + focus the composer
 #endif
@@ -60860,10 +60865,39 @@ static void openThreadDetailByIdx(int idx, bool channel) {
 // Open a configured hashtag channel by its derived secret, or offer the join form.
 static void openHashtagChat(const char* tag) {
 #if defined(WADA_MESHTASTIC)
-  (void)tag;
-  openSettingsCategory(CAT_CHANNELS);
-  return;
-#endif
+  // Meshtastic channels are provisioned explicitly. A hashtag is only a shortcut
+  // to an existing, unambiguous channel, never a request to generate a key.
+  if (!tag || !wadaBackend || !g_lv.task) return;
+  const char* wanted = tag[0] == '#' ? tag + 1 : tag;
+  int match = -1;
+  for (int slot = 0; slot < 8; ++slot) {
+    const auto& config = wadaBackend->channelConfig(slot);
+    if (!config.has_settings || config.role == meshtastic_Channel_Role_DISABLED) continue;
+    const auto& radio = wadaBackend->loraConfig();
+    const char* name = config.settings.name[0] ? config.settings.name :
+        wada::effectivePresetName(radio.modem_preset, radio.use_preset);
+    if (strcasecmp(wanted, name[0] == '#' ? name + 1 : name)) continue;
+    if (match >= 0) {
+      g_lv.task->showAlert(TR("Several channels match. Choose one in Chats."), 3000);
+      return;
+    }
+    match = slot;
+  }
+  ChannelDetails target{};
+  if (match < 0 || !the_mesh.getChannel(match, target)) {
+    g_lv.task->showAlert(TR("Configure this channel in Settings first"), 3000);
+    return;
+  }
+  const int thread = findChannelThreadByName(target.name);
+  if (!g_lv.task->channelThreadAvailable(thread)) {
+    g_lv.task->showAlert(TR("Channel unavailable"), 2000);
+    return;
+  }
+  if (g_lv.dm.detail_open) closeChatPanel(&g_lv.dm);
+  if (g_lv.ch.detail_open) closeChatPanel(&g_lv.ch);
+  goToTab(CHAT_INBOX_TAB_INDEX);
+  openThreadDetailByIdx(thread, true);
+#else
   char hashed[42];
   uint8_t secret[16];
   if (!deriveHashtagChannelKey(tag, hashed, sizeof(hashed), secret)) {
@@ -60895,6 +60929,7 @@ static void openHashtagChat(const char* tag) {
   if (g_lv.ch.detail_open) closeChatPanel(&g_lv.ch);
   goToTab(CHAT_INBOX_TAB_INDEX);
   openThreadDetailByIdx(thread_idx, true);
+#endif
 }
 
 static void mentionRowCb(lv_event_t* e) {
@@ -80413,6 +80448,8 @@ void UITask::openMeshContactDm(uint32_t mesh_contact_index) {
 #if defined(HAS_TDECK_KEYBOARD) || defined(HAS_TDECK_PRO) || defined(HAS_M9_KEYBOARD)
   // Physical keyboard: focus the composer on open so typing goes straight in.
   focusChatComposerOnOpen(&g_lv.dm);
+#elif defined(WADA_DESKTOP)
+  showKb(&g_lv.dm, false);
 #endif
   // (The tab switch moved ABOVE, before the overlay setup — see the note there.)
   g_lv.dirty_threads = true;

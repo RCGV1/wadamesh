@@ -58,7 +58,7 @@ class WadaMeshtasticBackend : public MeshBackend
     const char *nodeFirmwareVersion(uint32_t node) const;
     bool nodeSigned(uint32_t node) const;
     bool nodeEncrypted(uint32_t node) const;
-    bool requestNodeMetadata(uint32_t node);
+    bool requestNodeMetadata(uint32_t node, bool readLoRa = false);
     const char *nodeStatus(uint32_t node) const;
     bool canEditStatus() const;
     static constexpr size_t statusMaxBytes() { return sizeof(meshtastic_ModuleConfig_StatusMessageConfig::node_status) - 1; }
@@ -139,6 +139,7 @@ class WadaMeshtasticBackend : public MeshBackend
     void onStatus(uint32_t node, const char *text);
     void finishStatusSnapshot();
     struct MetadataRequest {
+        bool readLoRa = false;
         uint32_t id = 0, node = 0, started = 0;
         uint8_t key[32]{};
     };
@@ -182,6 +183,13 @@ class WadaMeshtasticBackend : public MeshBackend
     uint32_t received = 0, transmitted = 0;
     uint32_t traceId = 0, traceTo = 0, traceAt = 0, lastTrace = 0;
     bool configured = false, syncPending = false, haveLoRa = false, managed = false;
+    struct SettingsCheck {
+        bool names = false, radio = false, sawOwner = false, sawRadio = false;
+        uint32_t started = 0, snapshot = 0;
+        meshtastic_User user{};
+        meshtastic_Config_LoRaConfig lora{};
+    } check;
+    void finishSettingsCheck(bool timeout);
     uint32_t newId();
     bool submit(meshtastic_ToRadio &);
     void requestConfig(uint32_t);

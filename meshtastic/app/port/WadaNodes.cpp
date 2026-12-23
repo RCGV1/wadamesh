@@ -213,13 +213,16 @@ bool WadaMeshtasticBackend::nodeNotification(const meshtastic_ClientNotification
         wadaUi->onMeshtasticNodeRemoval(number, removed, message.message);
     return true;
 }
-bool WadaMeshtasticBackend::requestNodeMetadata(uint32_t number)
+bool WadaMeshtasticBackend::requestNodeMetadata(uint32_t number, bool readLoRa)
 {
     if (!configured || !number || number == UINT32_MAX)
         return false;
     if (number == self)
-        return metadataKnown;
+        return !readLoRa && metadataKnown;
     if (!canMessage(number))
+        return false;
+    const auto *node = nodeInfo(number);
+    if (readLoRa && (owner.is_licensed || !node || node->user.public_key.size != 32))
         return false;
     MetadataRequest *slot = nullptr;
     for (auto &request : metadataRequests)
@@ -230,8 +233,13 @@ bool WadaMeshtasticBackend::requestNodeMetadata(uint32_t number)
     if (!slot)
         return false;
     meshtastic_AdminMessage admin{};
-    admin.which_payload_variant = meshtastic_AdminMessage_get_device_metadata_request_tag;
-    admin.get_device_metadata_request = true;
+    if (readLoRa) {
+        admin.which_payload_variant = meshtastic_AdminMessage_get_config_request_tag;
+        admin.get_config_request = meshtastic_AdminMessage_ConfigType_LORA_CONFIG;
+    } else {
+        admin.which_payload_variant = meshtastic_AdminMessage_get_device_metadata_request_tag;
+        admin.get_device_metadata_request = true;
+    }
     uint8_t encoded[meshtastic_AdminMessage_size];
     auto stream = pb_ostream_from_buffer(encoded, sizeof encoded);
     if (!pb_encode(&stream, meshtastic_AdminMessage_fields, &admin))
@@ -243,7 +251,7 @@ bool WadaMeshtasticBackend::requestNodeMetadata(uint32_t number)
     slot->id = id;
     slot->node = number;
     slot->started = Time::getMillis();
-    const auto *node = nodeInfo(number);
+    slot->readLoRa = readLoRa;
     if (node && node->user.public_key.size == 32)
         memcpy(slot->key, node->user.public_key.bytes, 32);
     return true;
@@ -254,13 +262,30 @@ bool WadaMeshtasticBackend::nodeAdmin(const meshtastic_MeshPacket &packet)
         return false;
     for (auto &request : metadataRequests)
         if (request.id == packet.decoded.request_id && request.node == packet.from) {
-            if (!owner.is_licensed &&
+            if ((request.readLoRa || !owner.is_licensed) &&
                 (!packet.pki_encrypted || packet.public_key.size != 32 || memcmp(packet.public_key.bytes, request.key, 32)))
                 return false;
             meshtastic_AdminMessage admin{};
             auto stream = pb_istream_from_buffer(packet.decoded.payload.bytes, packet.decoded.payload.size);
-            if (!pb_decode(&stream, meshtastic_AdminMessage_fields, &admin) ||
-                admin.which_payload_variant != meshtastic_AdminMessage_get_device_metadata_response_tag)
+            if (!pb_decode(&stream, meshtastic_AdminMessage_fields, &admin))
+                return false;
+            if (request.readLoRa) {
+                if (admin.which_payload_variant != meshtastic_AdminMessage_get_config_response_tag ||
+                    admin.get_config_response.which_payload_variant != meshtastic_Config_lora_tag)
+                    return false;
+                const auto &radio = admin.get_config_response.payload_variant.lora;
+                char message[120];
+                snprintf(message, sizeof message, "!%08x: %s / %s, hops %u", unsigned(packet.from),
+                         wada::regionName(radio.region), radio.use_preset ? wada::presetName(radio.modem_preset) : "custom",
+                         unsigned(radio.hop_limit));
+                request = {};
+                if (events)
+                    events->beTerminalLine(message);
+                if (wadaUi)
+                    wadaUi->showAlert(message, 6000);
+                return true;
+            }
+            if (admin.which_payload_variant != meshtastic_AdminMessage_get_device_metadata_response_tag)
                 return false;
             if (auto *entry = metadataFor(packet.from)) {
                 snprintf(entry->version, sizeof entry->version, "%s", admin.get_device_metadata_response.firmware_version);
@@ -277,9 +302,9 @@ void WadaMeshtasticBackend::nodeRequestFailure(uint32_t id, const char *reason)
 {
     for (auto &request : metadataRequests)
         if (id && request.id == id) {
-            request = {};
             char message[200];
-            snprintf(message, sizeof message, "Device information request failed: %s", reason);
+            snprintf(message, sizeof message, "%s request failed: %s", request.readLoRa ? "Remote LoRa" : "Device information", reason);
+            request = {};
             if (events)
                 events->beTerminalLine(message);
             if (wadaUi)

@@ -81,8 +81,11 @@ void WadaMeshtasticBackend::begin(MeshBackendEvents &ev, NodePrefs &initial, uin
 }
 void WadaMeshtasticBackend::requestConfig(uint32_t now)
 {
-    cancelNodeRemovals("Removal not confirmed; refreshing node list");
-    traceFailure(traceId, "Connection or configuration is being refreshed");
+    // Settings readback can run in the background on a healthy connection.
+    if (!configured) {
+        cancelNodeRemovals("Removal not confirmed; refreshing node list");
+        traceFailure(traceId, "Connection or configuration is being refreshed");
+    }
     metadataKnown = false;
     statusConfigKnown = false;
     for (auto &status : statuses)
@@ -95,11 +98,16 @@ void WadaMeshtasticBackend::requestConfig(uint32_t now)
         nonce = newId();
     to.want_config_id = nonce;
     if (submit(to)) {
+        if (check.names || check.radio) {
+            check.snapshot = nonce;
+            check.sawOwner = check.sawRadio = false;
+        }
         snapshotNodeSeen.fill(false);
         snapshotActive = true;
         syncPending = true;
         lastSync = now;
-        events->beLinkState(false, "Synchronizing Meshtastic");
+        if (!configured)
+            events->beLinkState(false, "Synchronizing Meshtastic");
     }
 }
 void WadaMeshtasticBackend::loop(uint32_t now)
@@ -122,7 +130,18 @@ void WadaMeshtasticBackend::loop(uint32_t now)
             explicitRemovalFailure(request.id, "No confirmation was received");
     for (auto &request : metadataRequests)
         if (request.id && Throttle::hasElapsed(request.started, 5 * 60 * 1000))
-            request = {};
+            nodeRequestFailure(request.id, "No response");
+    if (check.names || check.radio) {
+        if (Throttle::hasElapsed(check.started, 15000)) {
+            if (configured && check.snapshot && check.snapshot == nonce) {
+                // Discard the incomplete snapshot without pruning nodes or retrying forever.
+                syncPending = snapshotActive = false;
+                nonce = newId();
+            }
+            finishSettingsCheck(true);
+        } else if (!syncPending && configured && Throttle::hasElapsed(check.started, 500))
+            requestConfig(now);
+    }
     if ((!configured && !syncPending) || (syncPending && Throttle::hasElapsed(lastSync, syncTimeout)))
         requestConfig(now);
     if (Throttle::hasElapsed(lastHeartbeat, 15000)) {
@@ -322,6 +341,9 @@ void WadaMeshtasticBackend::onRadio(const meshtastic_FromRadio &r)
             forgetNode(r.node_info.num, confirmExplicitRemoval(r.node_info.num));
         else
             onNode(r.node_info, r.id != wada::NodeDelta);
+        if (snapshotActive && r.node_info.num == self && r.node_info.has_user &&
+            r.id != wada::NodeGone && r.id != wada::NodeDelta)
+            check.sawOwner = true;
         break;
     case meshtastic_FromRadio_channel_tag:
         onChannel(r.channel);
@@ -330,7 +352,7 @@ void WadaMeshtasticBackend::onRadio(const meshtastic_FromRadio &r)
         onPacket(r.packet);
         break;
     case meshtastic_FromRadio_config_complete_id_tag:
-        if (r.config_complete_id == nonce) {
+        if (syncPending && r.config_complete_id == nonce) {
             snapshotActive = false;
             size_t kept = 0;
             for (size_t i = 0; i < nodeCount; ++i) {
@@ -350,6 +372,8 @@ void WadaMeshtasticBackend::onRadio(const meshtastic_FromRadio &r)
             ++nodesRevision;
             updateSelf();
             events->beLinkState(true, "Meshtastic ready");
+            if (check.snapshot && check.snapshot == nonce)
+                finishSettingsCheck(false);
         }
         break;
     case meshtastic_FromRadio_moduleConfig_tag:
@@ -369,6 +393,8 @@ void WadaMeshtasticBackend::onRadio(const meshtastic_FromRadio &r)
         case meshtastic_Config_lora_tag:
             lora = r.config.payload_variant.lora;
             haveLoRa = true;
+            if (snapshotActive)
+                check.sawRadio = true;
             for (const auto &ch : channels)
                 if (ch.has_settings)
                     onChannel(ch);
@@ -815,9 +841,35 @@ bool WadaMeshtasticBackend::sendNodeInfo(bool oneHop, bool requestReplies)
            sendData(broadcast, 0, meshtastic_PortNum_NODEINFO_APP, encoded, stream.bytes_written, false, requestReplies,
                     oneHop ? 1 : 0);
 }
+// A queue receipt only confirms transport. Compare against a new radio snapshot,
+// including the preset-dependent fields the firmware may normalize.
+void WadaMeshtasticBackend::finishSettingsCheck(bool timeout)
+{
+    const auto &v = check.lora;
+    const bool namesMatch = !check.names || (check.sawOwner && !strcmp(owner.long_name, check.user.long_name) &&
+                                             !strcmp(owner.short_name, check.user.short_name));
+    const bool radioMatches = !check.radio ||
+        (check.sawRadio && lora.region == v.region && lora.use_preset == v.use_preset &&
+         (v.use_preset ? lora.modem_preset == v.modem_preset :
+                         (lora.bandwidth == v.bandwidth && lora.spread_factor == v.spread_factor)) &&
+         lora.coding_rate == v.coding_rate && lora.override_frequency == v.override_frequency &&
+         lora.hop_limit == v.hop_limit && lora.tx_power == v.tx_power && lora.channel_num == v.channel_num &&
+         lora.tx_enabled == v.tx_enabled && lora.sx126x_rx_boosted_gain == v.sx126x_rx_boosted_gain &&
+         lora.ignore_mqtt == v.ignore_mqtt);
+    const char *message = timeout ? "No settings confirmation from radio" :
+        !namesMatch ? "Names not confirmed. Reopen Profile to check." :
+        !radioMatches ? "LoRa settings differ. Reopen LoRa to check." :
+        check.names && check.radio ? "Names and LoRa settings confirmed" :
+        check.names ? "Names confirmed by radio" : "LoRa settings confirmed by radio";
+    check = {};
+    note(events, message);
+    if (wadaUi)
+        wadaUi->showAlert(message, 3500);
+}
 bool WadaMeshtasticBackend::setOwner(const char *longName, const char *shortName)
 {
-    if (!longName || !*longName || !wada::statusText(longName, wada::longNameMaxBytes, true) ||
+    if (!longName || !shortName || !wada::statusVisible(longName) || !wada::statusVisible(shortName) ||
+        !wada::statusText(longName, wada::longNameMaxBytes, true) ||
         !wada::statusText(shortName, sizeof(owner.short_name) - 1, true)) {
         note(events, "Use valid single-line names: long name up to 24 UTF-8 bytes, short name up to 4.");
         return false;
@@ -838,8 +890,22 @@ bool WadaMeshtasticBackend::sendAdmin(const meshtastic_AdminMessage &admin)
 
     uint8_t encoded[233];
     auto stream = pb_ostream_from_buffer(encoded, sizeof(encoded));
-    return pb_encode(&stream, meshtastic_AdminMessage_fields, &admin) &&
-           sendData(self, 0, meshtastic_PortNum_ADMIN_APP, encoded, stream.bytes_written, true);
+    if (!pb_encode(&stream, meshtastic_AdminMessage_fields, &admin) ||
+        !sendData(self, 0, meshtastic_PortNum_ADMIN_APP, encoded, stream.bytes_written, true))
+        return false;
+    if (admin.which_payload_variant == meshtastic_AdminMessage_set_owner_tag) {
+        check.names = true;
+        check.user = admin.set_owner;
+    } else if (admin.which_payload_variant == meshtastic_AdminMessage_set_config_tag &&
+               admin.set_config.which_payload_variant == meshtastic_Config_lora_tag) {
+        check.radio = true;
+        check.lora = admin.set_config.payload_variant.lora;
+    } else {
+        return true;
+    }
+    check.started = millis();
+    check.snapshot = 0;
+    return true;
 }
 bool WadaMeshtasticBackend::setConfig(const meshtastic_Config &config)
 {
@@ -868,11 +934,7 @@ void WadaMeshtasticBackend::prefsChanged(const NodePrefs &next)
         return;
     }
     if (strcmp(next.node_name, prefs.node_name)) {
-        meshtastic_AdminMessage a = {};
-        a.which_payload_variant = meshtastic_AdminMessage_set_owner_tag;
-        a.set_owner = owner;
-        snprintf(a.set_owner.long_name, sizeof(a.set_owner.long_name), "%s", next.node_name);
-        if (!sendAdmin(a))
+        if (!setOwner(next.node_name, owner.short_name))
             note(events, "Node name update could not be queued");
     }
     if (next.tx_power_dbm != prefs.tx_power_dbm || next.rx_boosted_gain != prefs.rx_boosted_gain) {
@@ -887,6 +949,7 @@ void WadaMeshtasticBackend::prefsChanged(const NodePrefs &next)
     if (next.freq != prefs.freq || next.bw != prefs.bw || next.sf != prefs.sf || next.cr != prefs.cr)
         note(events, "Use Meshtastic region/modem preset settings; MeshCore RF presets are unavailable");
     prefs = next;
+    updateSelf(); // Keep radio-owned fields authoritative until readback.
 }
 void WadaMeshtasticBackend::channelChanged(int idx, const ChannelDetails &ui)
 {

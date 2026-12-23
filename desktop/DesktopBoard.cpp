@@ -12,8 +12,7 @@
 #include <WiFi.h>
 #include <Wire.h>
 #include <helpers/BaseSerialInterface.h>
-void desktopRadioInit();
-void desktopRadioLoop();
+#include "DesktopRadio.h"
 void wadaWifiPoll();
 #include "helpers/esp32/TouchPrefsStore.h"
 #include "wada_host.h"
@@ -85,7 +84,7 @@ void wadaBoardBegin()
     LittleFS.begin(true);
     rtc_clock.setCurrentTime(uint32_t(time(nullptr)));
     touchPrefsSetSetupDone(true);
-    desktopRadioInit();
+    desktopRadioInit(wadaHostDataDir());
     wadaUi = new UITask(&board, &serialInterface);
     wadaMesh = new MyMesh(rtc_clock, wadaUi);
     wadaBackend = new WadaMeshtasticBackend;
