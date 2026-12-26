@@ -59,10 +59,16 @@ class WadaMeshtasticBackend : public MeshBackend
     bool nodeSigned(uint32_t node) const;
     bool nodeEncrypted(uint32_t node) const;
     bool requestNodeMetadata(uint32_t node, bool readLoRa = false);
-    bool beginRemoteEdit(uint32_t node, bool names);
+    enum class RemoteKind { Names, Radio, Channel, AdminKeys };
+    bool beginRemoteEdit(uint32_t node, RemoteKind kind, unsigned slot = 0);
+    RemoteKind remoteKind() const { return edit.kind; }
+    const meshtastic_Channel &remoteChannel() const { return edit.channel; }
+    const meshtastic_Config_SecurityConfig &remoteSecurity() const { return edit.security; }
+    bool saveRemoteChannel(uint32_t node, const meshtastic_Channel &channel);
+    bool saveRemoteKeys(uint32_t node, const char *const keys[3]);
     bool remoteReady(uint32_t node) const;
     bool remoteEditing() const { return edit.phase != EditPhase::Idle; }
-    bool remoteNames() const { return edit.names; }
+    bool remoteNames() const { return edit.kind == RemoteKind::Names; }
     const meshtastic_User &remoteOwner() const { return edit.user; }
     const meshtastic_Config_LoRaConfig &remoteRadio() const { return edit.radio; }
     bool saveRemoteNames(uint32_t node, const char *longName, const char *shortName);
@@ -150,7 +156,9 @@ class WadaMeshtasticBackend : public MeshBackend
     enum class EditPhase { Idle, Reading, Ready, Writing, Verify };
     struct RemoteEdit {
         EditPhase phase = EditPhase::Idle;
-        bool names = false;
+        RemoteKind kind = RemoteKind::Radio;
+        meshtastic_Channel channel{};
+        meshtastic_Config_SecurityConfig security{};
         uint32_t node = 0, id = 0, started = 0;
         uint8_t key[32]{};
         meshtastic_AdminMessage_session_passkey_t session{};

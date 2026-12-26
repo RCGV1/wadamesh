@@ -450,13 +450,14 @@ void WadaMeshtasticBackend::remoteTick()
         remoteResult(edit.phase == EditPhase::Ready ? "Edit expired. Read again." : "No remote confirmation. Read again.");
 }
 
-bool WadaMeshtasticBackend::beginRemoteEdit(uint32_t node, bool names)
+bool WadaMeshtasticBackend::beginRemoteEdit(uint32_t node, RemoteKind kind, unsigned slot)
 {
     const auto *peer = nodeInfo(node);
-    if (!peer || edit.phase != EditPhase::Idle || peer->user.public_key.size != 32)
+    if (slot >= 8 || !peer || edit.phase != EditPhase::Idle || peer->user.public_key.size != 32)
         return false;
     edit.node = node;
-    edit.names = names;
+    edit.kind = kind;
+    edit.channel.index = slot;
     memcpy(edit.key, peer->user.public_key.bytes, 32);
     if (sendRemote(EditPhase::Reading))
         return true;
@@ -472,7 +473,14 @@ bool WadaMeshtasticBackend::sendRemote(EditPhase phase)
     const bool write = phase == EditPhase::Writing;
     if (write) {
         a.session_passkey = edit.session;
-        if (edit.names) {
+        if (edit.kind == RemoteKind::Channel) {
+            a.which_payload_variant = meshtastic_AdminMessage_set_channel_tag;
+            a.set_channel = edit.channel;
+        } else if (edit.kind == RemoteKind::AdminKeys) {
+            a.which_payload_variant = meshtastic_AdminMessage_set_config_tag;
+            a.set_config.which_payload_variant = meshtastic_Config_security_tag;
+            a.set_config.payload_variant.security = edit.security;
+        } else if (remoteNames()) {
             a.which_payload_variant = meshtastic_AdminMessage_set_owner_tag;
             a.set_owner = edit.user;
         } else {
@@ -480,7 +488,13 @@ bool WadaMeshtasticBackend::sendRemote(EditPhase phase)
             a.set_config.which_payload_variant = meshtastic_Config_lora_tag;
             a.set_config.payload_variant.lora = edit.radio;
         }
-    } else if (edit.names) {
+    } else if (edit.kind == RemoteKind::Channel) {
+        a.which_payload_variant = meshtastic_AdminMessage_get_channel_request_tag;
+        a.get_channel_request = edit.channel.index + 1; // GET is one-based, SET is zero-based.
+    } else if (edit.kind == RemoteKind::AdminKeys) {
+        a.which_payload_variant = meshtastic_AdminMessage_get_config_request_tag;
+        a.get_config_request = meshtastic_AdminMessage_ConfigType_SECURITY_CONFIG;
+    } else if (remoteNames()) {
         a.which_payload_variant = meshtastic_AdminMessage_get_owner_request_tag;
         a.get_owner_request = true;
     } else {
@@ -512,7 +526,34 @@ bool WadaMeshtasticBackend::remoteReply(const meshtastic_MeshPacket &p)
     if (!pb_decode(&stream, meshtastic_AdminMessage_fields, &a))
         return false;
     bool matches;
-    if (edit.names) {
+    if (edit.kind == RemoteKind::Channel) {
+        if (a.which_payload_variant != meshtastic_AdminMessage_get_channel_response_tag ||
+            a.get_channel_response.index != edit.channel.index)
+            return false;
+        const auto &v = a.get_channel_response;
+        const auto &x = v.settings;
+        const auto &y = edit.channel.settings;
+        matches = v.role == edit.channel.role && !strcmp(x.name, y.name) && x.psk.size == y.psk.size &&
+                  !memcmp(x.psk.bytes, y.psk.bytes, y.psk.size) && x.uplink_enabled == y.uplink_enabled &&
+                  x.downlink_enabled == y.downlink_enabled &&
+                  x.module_settings.position_precision == y.module_settings.position_precision &&
+                  x.module_settings.is_muted == y.module_settings.is_muted;
+        edit.channel = v;
+    } else if (edit.kind == RemoteKind::AdminKeys) {
+        if (a.which_payload_variant != meshtastic_AdminMessage_get_config_response_tag ||
+            a.get_config_response.which_payload_variant != meshtastic_Config_security_tag)
+            return false;
+        auto &v = a.get_config_response.payload_variant.security;
+        v.private_key = {};
+        if (v.public_key.size != 32 || memcmp(v.public_key.bytes, edit.key, 32)) {
+            remoteResult("Remote identity differs. Check the node.");
+            return true;
+        }
+        matches = v.admin_key_count == edit.security.admin_key_count;
+        for (unsigned i = 0; matches && i < v.admin_key_count; ++i)
+            matches = v.admin_key[i].size == 32 && !memcmp(v.admin_key[i].bytes, edit.security.admin_key[i].bytes, 32);
+        edit.security = v;
+    } else if (remoteNames()) {
         if (a.which_payload_variant != meshtastic_AdminMessage_get_owner_response_tag)
             return false;
         const auto &v = a.get_owner_response;
@@ -542,7 +583,7 @@ bool WadaMeshtasticBackend::remoteReply(const meshtastic_MeshPacket &p)
 
 bool WadaMeshtasticBackend::saveRemoteNames(uint32_t node, const char *longName, const char *shortName)
 {
-    if (!remoteReady(node) || !edit.names || !wada::statusVisible(longName) || !wada::statusVisible(shortName) ||
+    if (!remoteReady(node) || !remoteNames() || !wada::statusVisible(longName) || !wada::statusVisible(shortName) ||
         !wada::statusText(longName, 24, true) || !wada::statusText(shortName, 4, true))
         return false;
     strcpy(edit.user.long_name, longName);
@@ -552,11 +593,61 @@ bool WadaMeshtasticBackend::saveRemoteNames(uint32_t node, const char *longName,
 
 bool WadaMeshtasticBackend::saveRemoteRadio(uint32_t node, const meshtastic_Config_LoRaConfig &radio)
 {
-    if (!remoteReady(node) || edit.names || radio.hop_limit > 7 || radio.tx_power < -9 || radio.tx_power > 30 ||
+    if (!remoteReady(node) || edit.kind != RemoteKind::Radio || radio.hop_limit > 7 || radio.tx_power < -9 || radio.tx_power > 30 ||
         radio.channel_num > 65535 || !wada::supportedRegion(radio.region) ||
         (radio.region != edit.radio.region && regionLicensedOnly(radio.region)) ||
         (radio.use_preset && !validPreset(radio.region, radio.modem_preset)))
         return false;
     edit.radio = radio;
     return sendRemote(EditPhase::Writing);
+}
+
+bool WadaMeshtasticBackend::saveRemoteChannel(uint32_t node, const meshtastic_Channel &channel)
+{
+    if (!remoteReady(node) || edit.kind != RemoteKind::Channel || channel.index != edit.channel.index ||
+        !wada::statusText(channel.settings.name, 11, true) || channel.settings.module_settings.position_precision > 32 ||
+        (edit.channel.role == meshtastic_Channel_Role_PRIMARY) != (channel.role == meshtastic_Channel_Role_PRIMARY))
+        return false;
+    const auto previous = edit.channel;
+    edit.channel = channel;
+    if (sendRemote(EditPhase::Writing))
+        return true;
+    edit.channel = previous;
+    return false;
+}
+
+bool WadaMeshtasticBackend::saveRemoteKeys(uint32_t node, const char *const keys[3])
+{
+    if (!remoteReady(node) || edit.kind != RemoteKind::AdminKeys || owner.public_key.size != 32)
+        return false;
+    auto security = edit.security;
+    security.admin_key_count = 0;
+    bool retainsAccess = false;
+    for (unsigned i = 0; i < 3; ++i) {
+        if (!keys[i][0])
+            continue;
+        meshtastic_ChannelSettings_psk_t parsed{};
+        if (!wada::channelKey(keys[i], strlen(keys[i]) != 64, parsed) || parsed.size != 32)
+            return false;
+        uint8_t any = 0;
+        for (auto byte : parsed.bytes)
+            any |= byte;
+        if (!any || !memcmp(parsed.bytes, edit.key, 32))
+            return false;
+        for (unsigned j = 0; j < security.admin_key_count; ++j)
+            if (!memcmp(security.admin_key[j].bytes, parsed.bytes, 32))
+                return false;
+        auto &key = security.admin_key[security.admin_key_count++];
+        key.size = 32;
+        memcpy(key.bytes, parsed.bytes, 32);
+        retainsAccess |= !memcmp(owner.public_key.bytes, parsed.bytes, 32);
+    }
+    if (!retainsAccess)
+        return false;
+    const auto previous = edit.security;
+    edit.security = security;
+    if (sendRemote(EditPhase::Writing))
+        return true;
+    edit.security = previous;
+    return false;
 }

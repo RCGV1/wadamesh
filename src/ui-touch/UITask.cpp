@@ -24202,6 +24202,9 @@ static void wadaRemoveSelectedNode() {
 static uint32_t remoteTarget;
 static lv_obj_t *remoteBody, *remoteStatus, *remoteLong, *remoteShort, *remoteHop, *remotePower,
                 *remoteRegion, *remotePreset, *remoteSlot;
+using RemoteKind = WadaMeshtasticBackend::RemoteKind;
+static lv_obj_t *remoteChannelSlot, *remoteChannelName, *remoteEnabled, *remotePsk, *remotePrecision,
+                *remoteUp, *remoteDown, *remoteMute, *remoteKeys[3];
 static bool remoteLoaded;
 
 static void applyRemoteEdit() {
@@ -24211,7 +24214,41 @@ static void applyRemoteEdit() {
     return;
   }
   bool sent = false;
-  if (wadaBackend->remoteNames()) {
+  if (wadaBackend->remoteKind() == RemoteKind::AdminKeys) {
+    const char* keys[3];
+    for (unsigned i = 0; i < 3; ++i) keys[i] = lv_textarea_get_text(remoteKeys[i]);
+    sent = wadaBackend->saveRemoteKeys(remoteTarget, keys);
+    if (!sent) {
+      g_lv.task->showAlert(TR("Use distinct 32-byte public keys and keep your own key"), 4500);
+      return;
+    }
+  } else if (wadaBackend->remoteKind() == RemoteKind::Channel) {
+    auto ch = wadaBackend->remoteChannel();
+    const char* name = lv_textarea_get_text(remoteChannelName);
+    const char* key = lv_textarea_get_text(remotePsk);
+    unsigned precision;
+    if (strlen(name) > 11 || !wadaUnsignedField(remotePrecision, 32, precision)) {
+      g_lv.task->showAlert(TR("Use up to 11 name bytes and precision 0-32"), 3500);
+      return;
+    }
+    if (*key && (!wada::channelKey(key, strlen(key) != 32 && strlen(key) != 64, ch.settings.psk) ||
+                 (ch.settings.psk.size != 16 && ch.settings.psk.size != 32))) {
+      g_lv.task->showAlert(TR("Enter a 16 or 32 byte key in hex or Base64"), 3500);
+      return;
+    }
+    if (ch.role != meshtastic_Channel_Role_PRIMARY) {
+      ch.role = lv_obj_has_state(remoteEnabled, LV_STATE_CHECKED) ? meshtastic_Channel_Role_SECONDARY
+                                                                : meshtastic_Channel_Role_DISABLED;
+    }
+    ch.has_settings = true;
+    strcpy(ch.settings.name, name);
+    ch.settings.uplink_enabled = lv_obj_has_state(remoteUp, LV_STATE_CHECKED);
+    ch.settings.downlink_enabled = lv_obj_has_state(remoteDown, LV_STATE_CHECKED);
+    ch.settings.has_module_settings = true;
+    ch.settings.module_settings.is_muted = lv_obj_has_state(remoteMute, LV_STATE_CHECKED);
+    ch.settings.module_settings.position_precision = precision;
+    sent = wadaBackend->saveRemoteChannel(remoteTarget, ch);
+  } else if (wadaBackend->remoteNames()) {
     sent = wadaBackend->saveRemoteNames(remoteTarget, lv_textarea_get_text(remoteLong), lv_textarea_get_text(remoteShort));
   } else {
     auto radio = wadaBackend->remoteRadio();
@@ -24252,7 +24289,37 @@ static void remoteEditorTick() {
   char label[96];
   snprintf(label, sizeof label, TR("Editing !%08x"), unsigned(remoteTarget));
   lv_label_set_text(remoteStatus, label);
-  if (names) {
+  if (wadaBackend->remoteKind() == RemoteKind::AdminKeys) {
+    const auto& security = wadaBackend->remoteSecurity();
+    setNote(remoteBody, "Use public keys only (hex or Base64). Clear a field to revoke access. Keep your own key.");
+    for (unsigned i = 0; i < 3; ++i) {
+      snprintf(label, sizeof label, "Admin public key %u", i + 1);
+      remoteKeys[i] = setField(remoteBody, label, "Empty slot", 0);
+      if (i < security.admin_key_count && security.admin_key[i].size == 32) {
+        for (unsigned j = 0; j < 32; ++j)
+          snprintf(label + j * 2, 3, "%02x", security.admin_key[i].bytes[j]);
+        lv_textarea_set_text(remoteKeys[i], label);
+      }
+    }
+  } else if (wadaBackend->remoteKind() == RemoteKind::Channel) {
+    const auto& ch = wadaBackend->remoteChannel();
+    snprintf(label, sizeof label, "Editing !%08x / channel %d", unsigned(remoteTarget), int(ch.index));
+    lv_label_set_text(remoteStatus, label);
+    if (ch.role == meshtastic_Channel_Role_PRIMARY)
+      setNote(remoteBody, "Primary channel. Changing the name or key can disconnect the peer.");
+    else
+      remoteEnabled = setSwitchRow(remoteBody, "Secondary enabled", nullptr, ch.role == meshtastic_Channel_Role_SECONDARY, nullptr);
+    remoteChannelName = setField(remoteBody, "Remote channel name", nullptr, 0);
+    lv_textarea_set_text(remoteChannelName, ch.settings.name);
+    remotePsk = setField(remoteBody, "Replacement channel key", "Blank keeps current key", 0);
+    lv_textarea_set_password_mode(remotePsk, true);
+    setNote(remoteBody, "Use a 16 or 32 byte key in hex or Base64. A new secondary with no key inherits the primary key.");
+    remotePrecision = setField(remoteBody, "Remote position precision", "0 disables position", 2);
+    wadaFieldNumber(remotePrecision, ch.settings.module_settings.position_precision);
+    remoteMute = setSwitchRow(remoteBody, "Remote mute", nullptr, ch.settings.module_settings.is_muted, nullptr);
+    remoteUp = setSwitchRow(remoteBody, "Remote MQTT uplink", nullptr, ch.settings.uplink_enabled, nullptr);
+    remoteDown = setSwitchRow(remoteBody, "Remote MQTT downlink", nullptr, ch.settings.downlink_enabled, nullptr);
+  } else if (names) {
     const auto& user = wadaBackend->remoteOwner();
     remoteLong = setField(remoteBody, "Remote long name (24 bytes)", nullptr, 0);
     remoteShort = setField(remoteBody, "Remote short name (4 bytes)", nullptr, 0);
@@ -24278,20 +24345,27 @@ static void remoteEditorTick() {
     hideKb();
     char prompt[160];
     snprintf(prompt, sizeof prompt, TR("Update !%08x? The remote node may restart or become unreachable."), unsigned(remoteTarget));
+    if (wadaBackend->remoteKind() == RemoteKind::AdminKeys)
+      snprintf(prompt, sizeof prompt, TR("Replace admin access on !%08x? Each listed key can control this radio."), unsigned(remoteTarget));
+    if (wadaBackend->remoteKind() == RemoteKind::Channel)
+      snprintf(prompt, sizeof prompt, TR("Change channel %d on !%08x? The peer may become unreachable."),
+               int(wadaBackend->remoteChannel().index), unsigned(remoteTarget));
     showConfirm(prompt, TR("Update node"), applyRemoteEdit);
   });
   navMarkDirty();
 }
 
-static void openRemoteEditor(bool names) {
+static void openRemoteEditor(RemoteKind kind) {
   const uint32_t number = wadaSelectedNode();
-  if (!wadaBackend || !wadaBackend->beginRemoteEdit(number, names)) {
+  if (!wadaBackend || !wadaBackend->beginRemoteEdit(number, kind, kind == RemoteKind::Channel ? lv_dropdown_get_selected(remoteChannelSlot) : 0)) {
     g_lv.task->showAlert(TR("Remote edit unavailable. Check node and pending requests."), 3500);
     return;
   }
   remoteTarget = number;
   remoteLoaded = false;
-  remoteBody = createSettingsModal(names ? TR("Remote names") : TR("Remote LoRa"), SettingsModalKind::NativeRemoteEdit);
+  const char* title = kind == RemoteKind::Names ? TR("Remote names") : kind == RemoteKind::Radio ? TR("Remote LoRa") :
+                      kind == RemoteKind::Channel ? TR("Remote channel") : TR("Remote admin keys");
+  remoteBody = createSettingsModal(title, SettingsModalKind::NativeRemoteEdit);
   lv_obj_set_flex_flow(remoteBody, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_row(remoteBody, 8, LV_PART_MAIN);
   remoteStatus = setNote(remoteBody, "Reading remote settings...");
@@ -24352,8 +24426,11 @@ static void wadaNodeDetails() {
     });
     setNote(body, "Requires admin permission on the remote node.");
     if (!wadaBackend->isManaged() && !wadaBackend->nodeKeyMismatch(number)) {
-      setButton(body, UI_ICON_INFO, "Edit remote names", [](lv_event_t*) { openRemoteEditor(true); });
-      setButton(body, UI_ICON_INFO, "Edit remote LoRa", [](lv_event_t*) { openRemoteEditor(false); });
+      setButton(body, UI_ICON_INFO, "Edit remote names", [](lv_event_t*) { openRemoteEditor(RemoteKind::Names); });
+      setButton(body, UI_ICON_INFO, "Edit remote LoRa", [](lv_event_t*) { openRemoteEditor(RemoteKind::Radio); });
+      remoteChannelSlot = setDropdownRow(body, "Remote channel slot", nullptr, "0\n1\n2\n3\n4\n5\n6\n7", 0, nullptr);
+      setButton(body, UI_ICON_INFO, "Edit remote channel", [](lv_event_t*) { openRemoteEditor(RemoteKind::Channel); });
+      setButton(body, UI_ICON_INFO, "Edit remote admin keys", [](lv_event_t*) { openRemoteEditor(RemoteKind::AdminKeys); });
     }
   }
   if (!wadaBackend->canMessage(number)) setNote(body, wadaBackend->directMessageReason(number));

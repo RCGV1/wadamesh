@@ -48,6 +48,8 @@ uint32_t packetId = 0x60000000, excludedModules = 0, lastRequest = 0, lastPort =
 uint32_t lastTextTo = 0, lastTextChannel = 0, lastTelemetry = 0, lastBroadcastHop = 0;
 meshtastic_Config_LoRaConfig peerRadio{};
 meshtastic_User peerOwner{};
+meshtastic_Config_SecurityConfig peerSecurity{};
+std::array<meshtastic_Channel, 8> peerChannels{};
 uint64_t simulatedSession = 0;
 bool ignoreRemoteWrite = false, allowRemoteWrite = false, allowRemoteRead = false, welcomed = false, broadcastWantResponse = false, externalPower = false;
 std::string version = "2.8.2.desktop-sim", nextText = "normal", nextPacket = "normal", telemetryMode = "normal";
@@ -612,10 +614,17 @@ void admin(const meshtastic_MeshPacket &p)
     const bool remoteRead = p.to != self && a.which_payload_variant == meshtastic_AdminMessage_get_config_request_tag &&
                             a.get_config_request == meshtastic_AdminMessage_ConfigType_LORA_CONFIG;
     const bool remoteNames = p.to != self && a.which_payload_variant == meshtastic_AdminMessage_get_owner_request_tag;
+    const bool readKeys = p.to != self && a.which_payload_variant == meshtastic_AdminMessage_get_config_request_tag &&
+                          a.get_config_request == meshtastic_AdminMessage_ConfigType_SECURITY_CONFIG;
+    const bool readChannel = p.to != self && a.which_payload_variant == meshtastic_AdminMessage_get_channel_request_tag;
+    const bool readPeer = readKeys || readChannel || remoteRead || remoteNames;
+    const bool writeKeys = a.which_payload_variant == meshtastic_AdminMessage_set_config_tag &&
+                           a.set_config.which_payload_variant == meshtastic_Config_security_tag;
+    const bool writeChannel = a.which_payload_variant == meshtastic_AdminMessage_set_channel_tag;
     const bool writeNames = a.which_payload_variant == meshtastic_AdminMessage_set_owner_tag;
     const bool writeRadio = a.which_payload_variant == meshtastic_AdminMessage_set_config_tag &&
                             a.set_config.which_payload_variant == meshtastic_Config_lora_tag;
-    if (p.to != self && (writeNames || writeRadio)) {
+    if (p.to != self && (writeNames || writeRadio || writeChannel || writeKeys)) {
         auto *n = find(p.to);
         if (!allowRemoteWrite || p.to != peer || !n || !p.pki_encrypted || p.public_key.size != 32 ||
             memcmp(n->user.public_key.bytes, p.public_key.bytes, 32)) {
@@ -632,7 +641,21 @@ void admin(const meshtastic_MeshPacket &p)
             route(p);
             return;
         }
-        if (writeNames) {
+        if (writeKeys) {
+            const auto &v = a.set_config.payload_variant.security;
+            if (v.private_key.size || !v.is_managed || !v.serial_enabled) {
+                fail(p, meshtastic_Routing_Error_BAD_REQUEST, "Unexpected identity or security changes");
+                return;
+            }
+            peerSecurity = v;
+        } else if (writeChannel) {
+            const auto &ch = a.set_channel;
+            if (unsigned(ch.index) >= peerChannels.size()) {
+                fail(p, meshtastic_Routing_Error_BAD_REQUEST, "Invalid channel slot");
+                return;
+            }
+            peerChannels[ch.index] = ch;
+        } else if (writeNames) {
             peerOwner = a.set_owner;
         } else {
             if (!validLora(a.set_config.payload_variant.lora)) {
@@ -645,9 +668,9 @@ void admin(const meshtastic_MeshPacket &p)
         route(p);
         return;
     }
-    if (remoteRead || remoteNames || a.which_payload_variant == meshtastic_AdminMessage_get_device_metadata_request_tag) {
-        ++counts[(remoteRead || remoteNames) ? "remote_reads" : "metadata_requests"];
-        if ((remoteRead || remoteNames) && (!allowRemoteRead || p.to != peer)) {
+    if (readPeer || a.which_payload_variant == meshtastic_AdminMessage_get_device_metadata_request_tag) {
+        ++counts[readPeer ? "remote_reads" : "metadata_requests"];
+        if (readPeer && (!allowRemoteRead || p.to != peer)) {
             fail(p, meshtastic_Routing_Error_NOT_AUTHORIZED, "Simulated admin permission denied");
             return;
         }
@@ -657,12 +680,23 @@ void admin(const meshtastic_MeshPacket &p)
             return;
         }
         meshtastic_AdminMessage m{};
-        if (remoteRead || remoteNames) {
+        if (readPeer) {
             ++simulatedSession;
             m.session_passkey.size = sizeof simulatedSession;
             memcpy(m.session_passkey.bytes, &simulatedSession, sizeof simulatedSession);
         }
-        if (remoteNames) {
+        if (readKeys) {
+            m.which_payload_variant = meshtastic_AdminMessage_get_config_response_tag;
+            m.get_config_response.which_payload_variant = meshtastic_Config_security_tag;
+            m.get_config_response.payload_variant.security = peerSecurity;
+        } else if (readChannel) {
+            if (!a.get_channel_request || a.get_channel_request > peerChannels.size()) {
+                fail(p, meshtastic_Routing_Error_BAD_REQUEST, "Invalid channel slot");
+                return;
+            }
+            m.which_payload_variant = meshtastic_AdminMessage_get_channel_response_tag;
+            m.get_channel_response = peerChannels[a.get_channel_request - 1];
+        } else if (remoteNames) {
             m.which_payload_variant = meshtastic_AdminMessage_get_owner_response_tag;
             m.get_owner_response = peerOwner;
         } else if (remoteRead) {
@@ -1247,6 +1281,16 @@ void desktopRadioInit(const std::string &dataDir)
     }
     makePresetMap();
     peerOwner = find(peer)->user;
+    peerChannels = channels;
+    peerSecurity = {};
+    peerSecurity.is_managed = peerSecurity.serial_enabled = true;
+    peerSecurity.public_key.size = 32;
+    memcpy(peerSecurity.public_key.bytes, peerOwner.public_key.bytes, 32);
+    peerSecurity.admin_key_count = 2;
+    for (unsigned i = 0; i < 2; ++i) {
+        peerSecurity.admin_key[i].size = 32;
+        memset(peerSecurity.admin_key[i].bytes, i ? 0x25 : 0x10, 32);
+    }
     peerRadio = lora;
     peerRadio.hop_limit = 6;
     counts["remote_writes"] = 0;
@@ -1423,6 +1467,15 @@ std::string desktopSimulationState()
     last["broadcast_hop_limit"] = lastBroadcastHop;
     last["broadcast_want_response"] = broadcastWantResponse;
     last["error"] = lastError;
+    doc["remote"]["admin_count"] = peerSecurity.admin_key_count;
+    for (const auto &ch : peerChannels) {
+        auto entry = doc["remote"]["channels"].add<JsonObject>();
+        entry["name"] = ch.settings.name;
+        entry["role"] = int(ch.role);
+        entry["key_length"] = ch.settings.psk.size;
+        entry["muted"] = ch.settings.module_settings.is_muted;
+        entry["precision"] = ch.settings.module_settings.position_precision;
+    }
     doc["remote"]["long_name"] = peerOwner.long_name;
     doc["remote"]["short_name"] = peerOwner.short_name;
     doc["remote"]["hop_limit"] = peerRadio.hop_limit;

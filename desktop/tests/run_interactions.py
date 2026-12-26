@@ -239,7 +239,8 @@ expect-state "lora_writes" "0"
 """)
 
 
-def remote_edit(folder, title, edits, checks, scenario='allow-remote-edit', before_save=''):
+def remote_edit(folder, title, edits, checks, scenario='allow-remote-edit', before_save='', slot=None):
+    select = '' if slot is None else f'choose "Remote channel slot" "{slot}"'
     run(folder, folder.name, f"""
 scenario {scenario}
 click-text "Nodes"
@@ -248,6 +249,7 @@ tap 100 68
 wait 500
 click-text "Node details"
 wait 600
+{select}
 click-text "Edit remote {title}"
 wait 900
 {edits}
@@ -263,6 +265,87 @@ expect-state "lora.hop_limit" "3"
 expect-state "owner_writes" "0"
 expect-state "lora_writes" "0"
 """)
+
+
+def remote_channel(folder):
+    remote_edit(folder, 'channel', """
+expect-value "Remote channel name" "Sim private"
+expect-value "Replacement channel key" ""
+set-text "Remote channel name" "Hill"
+set-text "Remote position precision" "12"
+toggle "Remote mute" "on"
+""", """
+expect-text "!d35c0002: Remote settings confirmed"
+expect-state "remote.channels.1.name" "Hill"
+expect-state "remote.channels.1.key_length" "32"
+expect-state "remote.channels.1.precision" "12"
+expect-state "remote.channels.1.muted" "true"
+expect-state "channel_writes" "0"
+""", slot=1)
+
+
+def remote_new_channel(folder):
+    remote_edit(folder, 'channel', """
+toggle "Secondary enabled" "on"
+set-text "Remote channel name" "Crew"
+set-text "Replacement channel key" "1234567890abcdef1234567890abcdef"
+""", """
+expect-text "!d35c0002: Remote settings confirmed"
+expect-state "remote.channels.7.name" "Crew"
+expect-state "remote.channels.7.role" "2"
+expect-state "remote.channels.7.key_length" "16"
+expect-state "channel_writes" "0"
+""", slot=7)
+
+
+def remote_keys(folder):
+    remote_edit(folder, 'admin keys', f"""
+expect-value "Admin public key 1" "{'10' * 32}"
+set-text "Admin public key 3" "{'34' * 32}"
+""", """
+expect-text "!d35c0002: Remote settings confirmed"
+expect-state "remote.admin_count" "3"
+expect-state "security_writes" "0"
+""")
+
+
+def remote_revoke(folder):
+    remote_edit(folder, 'admin keys', 'set-text "Admin public key 2" ""', """
+expect-text "!d35c0002: Remote settings confirmed"
+expect-state "remote.admin_count" "1"
+""")
+
+
+def remote_lockout(folder):
+    remote_edit(folder, 'admin keys', 'set-text "Admin public key 1" ""', """
+expect-text "Use distinct 32-byte public keys and keep your own key"
+expect-state "remote.admin_count" "2"
+expect-state "remote_writes" "0"
+""")
+
+
+def remote_invalid_key(folder):
+    remote_edit(folder, 'channel', 'set-text "Replacement channel key" "1234"', """
+expect-text "Enter a 16 or 32 byte key in hex or Base64"
+expect-state "remote.channels.0.key_length" "1"
+expect-state "remote_writes" "0"
+""", slot=0)
+
+
+def remote_duplicate_admin(folder):
+    remote_edit(folder, 'admin keys', f'set-text "Admin public key 2" "{ "10" * 32 }"', """
+expect-text "Use distinct 32-byte public keys and keep your own key"
+expect-state "remote.admin_count" "2"
+expect-state "remote_writes" "0"
+""")
+
+
+def remote_key_mismatch(folder):
+    remote_edit(folder, 'admin keys', 'set-text "Admin public key 2" ""', """
+expect-text "!d35c0002: Remote values differ. Read again."
+expect-state "remote.admin_count" "2"
+expect-state "remote_writes" "0"
+""", before_save='scenario ignore-remote-write')
 
 
 def remote_names(folder):
@@ -327,7 +410,9 @@ expect-state "remote_writes" "0"
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=4) as pool:
         tests = (settings, channel, direct, admin, typing, managed, hashtag, secondary, keyless,
-                 remote_names, remote_lora, remote_denied, remote_expired, remote_unapplied)
+                 remote_names, remote_lora, remote_denied, remote_expired, remote_unapplied,
+                 remote_channel, remote_new_channel, remote_keys, remote_revoke, remote_lockout,
+                 remote_invalid_key, remote_duplicate_admin, remote_key_mismatch)
         results = [pool.submit(test, Path(tmp) / test.__name__) for test in tests]
         for result in results:
             result.result()

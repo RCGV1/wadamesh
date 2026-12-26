@@ -140,8 +140,33 @@ requires a known peer key and an unmanaged local radio with PKI enabled.
 
 **Changing a region, preset or slot can disconnect the peer.** A reboot or
 lost connection can also prevent verification. Check the peer’s settings
-before retrying an unconfirmed change. Other remote configuration, including
-admin keys and channel credentials, still requires a separate Meshtastic client.
+before retrying an unconfirmed change.
+
+#### Remote channels
+
+In **Node details**, select **Remote channel slot** (0–7), then **Edit remote
+channel**. You can rename a channel, enable or disable a secondary, change
+position precision (0–32), mute it or set MQTT uplink and downlink. The
+primary channel keeps its role. The peer may limit position precision on
+public channels.
+
+Leave **Replacement channel key** blank to keep the existing key. The editor
+does not display that key. To replace it, enter a 16- or 32-byte key in hex
+or padded Base64. An empty secondary slot inherits the primary key if enabled
+without a key. Confirm the slot and node ID before applying.
+
+#### Remote admin public keys
+
+Choose **Edit remote admin keys** in **Node details**. Each of the three
+slots accepts a 32-byte **public** key in hex or padded Base64. Verify the
+key with its owner before granting access. Clear a field to revoke that
+administrator or replace the value to change it. The editor rejects duplicate
+keys and requires your current public key to remain in the list. It leaves
+the peer’s identity keypair and other security settings intact.
+
+Select **Apply remote changes → Update node**. The peer may restart. If
+confirmation is missing, wait for it to reconnect and reopen the editor
+to check the list before making another change.
 
 ### Build without installing
 
