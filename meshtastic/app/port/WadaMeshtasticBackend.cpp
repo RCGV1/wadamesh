@@ -418,6 +418,7 @@ void WadaMeshtasticBackend::onRadio(const meshtastic_FromRadio &r)
         if (r.queueStatus.res) {
             // QueueStatus.res is an internal ErrorCode, not a Routing.Error enum.
             delivery(r.queueStatus.mesh_packet_id, Delivery::Failed);
+            settingsFailure(r.queueStatus.mesh_packet_id, "Radio queue rejected the request");
             telemetryFailure(r.queueStatus.mesh_packet_id, "Radio queue rejected the request");
             nodeRequestFailure(r.queueStatus.mesh_packet_id, "Radio queue rejected the request");
             explicitRemovalFailure(r.queueStatus.mesh_packet_id, "Radio queue rejected the request");
@@ -440,6 +441,7 @@ void WadaMeshtasticBackend::onRadio(const meshtastic_FromRadio &r)
         if (r.clientNotification.has_reply_id && r.clientNotification.level >= meshtastic_LogRecord_Level_ERROR) {
             delivery(r.clientNotification.reply_id, Delivery::Failed,
                      strstr(r.clientNotification.message, "Channel changed before send") ? WadaDelivery::ChannelChanged : 0);
+            settingsFailure(r.clientNotification.reply_id, r.clientNotification.message);
             telemetryFailure(r.clientNotification.reply_id, r.clientNotification.message);
             nodeRequestFailure(r.clientNotification.reply_id, r.clientNotification.message);
             explicitRemovalFailure(r.clientNotification.reply_id, r.clientNotification.message);
@@ -538,6 +540,8 @@ void WadaMeshtasticBackend::onPacket(const meshtastic_MeshPacket &p)
                 return;
             }
             if (p.to == self && p.from && routing.error_reason != meshtastic_Routing_Error_NONE) {
+                if (p.from == self)
+                    settingsFailure(d.request_id, WadaDelivery::label(Delivery::Failed, uint8_t(routing.error_reason)));
                 telemetryFailure(d.request_id, WadaDelivery::label(Delivery::Failed, uint8_t(routing.error_reason)));
                 nodeRequestFailure(d.request_id, WadaDelivery::label(Delivery::Failed, uint8_t(routing.error_reason)));
                 explicitRemovalFailure(d.request_id, WadaDelivery::label(Delivery::Failed, uint8_t(routing.error_reason)));
@@ -856,6 +860,23 @@ bool WadaMeshtasticBackend::sendNodeInfo(bool oneHop, bool requestReplies)
            sendData(broadcast, 0, meshtastic_PortNum_NODEINFO_APP, encoded, stream.bytes_written, false, requestReplies,
                     oneHop ? 1 : 0);
 }
+void WadaMeshtasticBackend::settingsFailure(uint32_t id, const char *reason)
+{
+    if (!id || (id != check.names && id != check.radio))
+        return;
+    const bool names = id == check.names;
+    if (names)
+        check.names = 0;
+    else
+        check.radio = 0;
+    if (!check.names && !check.radio)
+        check = {};
+    char message[128];
+    snprintf(message, sizeof(message), "%s rejected: %s", names ? "Names" : "LoRa", reason);
+    note(events, message);
+    if (wadaUi)
+        wadaUi->showAlert(message, 4500);
+}
 // A queue receipt only confirms transport. Compare against a new radio snapshot,
 // including the preset-dependent fields the firmware may normalize.
 void WadaMeshtasticBackend::finishSettingsCheck(bool timeout)
@@ -905,15 +926,22 @@ bool WadaMeshtasticBackend::sendAdmin(const meshtastic_AdminMessage &admin)
 
     uint8_t encoded[233];
     auto stream = pb_ostream_from_buffer(encoded, sizeof(encoded));
-    if (!pb_encode(&stream, meshtastic_AdminMessage_fields, &admin) ||
-        !sendData(self, 0, meshtastic_PortNum_ADMIN_APP, encoded, stream.bytes_written, true))
+    if (!pb_encode(&stream, meshtastic_AdminMessage_fields, &admin))
         return false;
-    if (admin.which_payload_variant == meshtastic_AdminMessage_set_owner_tag) {
-        check.names = true;
+    // MeshModule discards AdminModule validation replies unless want_response
+    // is set. A transport ACK alone cannot tell us the write was rejected.
+    const bool verifyNames = admin.which_payload_variant == meshtastic_AdminMessage_set_owner_tag;
+    const bool verifyRadio = admin.which_payload_variant == meshtastic_AdminMessage_set_config_tag &&
+                             admin.set_config.which_payload_variant == meshtastic_Config_lora_tag;
+    const uint32_t id = sendData(self, 0, meshtastic_PortNum_ADMIN_APP, encoded, stream.bytes_written, true,
+                                 verifyNames || verifyRadio);
+    if (!id)
+        return false;
+    if (verifyNames) {
+        check.names = id;
         check.user = admin.set_owner;
-    } else if (admin.which_payload_variant == meshtastic_AdminMessage_set_config_tag &&
-               admin.set_config.which_payload_variant == meshtastic_Config_lora_tag) {
-        check.radio = true;
+    } else if (verifyRadio) {
+        check.radio = id;
         check.lora = admin.set_config.payload_variant.lora;
     } else {
         return true;

@@ -14,6 +14,7 @@
 #include <climits>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <deque>
@@ -295,8 +296,14 @@ void publishMap()
     r.region_presets = presetMap;
     publish(r);
 }
+uint32_t heldSnapshot = 0;
+bool holdSnapshot = false, rejectLocalWrite = false;
 void handshake(uint32_t nonce)
 {
+    if (holdSnapshot) {
+        heldSnapshot = nonce;
+        return;
+    }
     ++counts["snapshots"];
     refreshHeard();
     meshtastic_FromRadio r{};
@@ -726,6 +733,13 @@ void admin(const meshtastic_MeshPacket &p)
         fail(p, meshtastic_Routing_Error_NOT_AUTHORIZED, "Remote administration not modeled");
         return;
     }
+    if (rejectLocalWrite && (a.which_payload_variant == meshtastic_AdminMessage_set_owner_tag ||
+                             a.which_payload_variant == meshtastic_AdminMessage_set_config_tag)) {
+        rejectLocalWrite = false;
+        if (p.decoded.want_response)
+            fail(p, meshtastic_Routing_Error_NOT_AUTHORIZED, "Local change denied");
+        return;
+    }
     if (security.is_managed) {
         fail(p, meshtastic_Routing_Error_NOT_AUTHORIZED, "Managed simulated node");
         return;
@@ -1043,6 +1057,11 @@ void outgoing(const meshtastic_MeshPacket &p)
     lastPort = p.decoded.portnum;
     if (p.which_payload_variant != meshtastic_MeshPacket_decoded_tag)
         return;
+    if (nextPacket == "ack-only" && p.to == self && p.decoded.portnum == meshtastic_PortNum_ADMIN_APP) {
+        nextPacket = "normal";
+        route(p);
+        return;
+    }
     if (nextPacket == "reject") {
         nextPacket = "normal";
         ++counts["rejections"];
@@ -1194,6 +1213,8 @@ void makePresetMap()
 } // namespace
 void desktopRadioInit(const std::string &dataDir)
 {
+    holdSnapshot = rejectLocalWrite = false;
+    heldSnapshot = 0;
     profileDir = dataDir;
     server = PacketServer::init();
     output.clear();
@@ -1222,7 +1243,8 @@ void desktopRadioInit(const std::string &dataDir)
     powerState = "running";
     delayedAck.reset();
     externalPower = broadcastWantResponse = false;
-    lora.region = meshtastic_Config_LoRaConfig_RegionCode_US;
+    lora.region = std::getenv("WADA_SIM_UNSET_REGION") ? meshtastic_Config_LoRaConfig_RegionCode_UNSET
+                                                       : meshtastic_Config_LoRaConfig_RegionCode_US;
     lora.use_preset = true;
     lora.modem_preset = meshtastic_Config_LoRaConfig_ModemPreset_LONG_FAST;
     lora.hop_limit = 3;
@@ -1537,7 +1559,9 @@ bool desktopSimulationScenario(const char *name)
         for (auto &entry : counts)
             entry.second = 0;
         lastError.clear();
-    } else if (mode == "reject-next" || mode == "queue-reject-next")
+    } else if (mode == "ack-only-local-admin")
+        nextPacket = "ack-only";
+    else if (mode == "reject-next" || mode == "queue-reject-next")
         nextPacket = "reject";
     else if (mode == "no-ack-next")
         nextText = "no-ack";
@@ -1622,7 +1646,16 @@ bool desktopSimulationScenario(const char *name)
     } else if (mode == "receive-overflow") {
         ++counts["output_dropped"];
         notification("WADAMESH receive overflow: 1 dropped; resync required");
-    } else if (mode == "reboot") {
+    } else if (mode == "reject-local-write") {
+        rejectLocalWrite = true;
+    } else if (mode == "resume-sync") {
+        if (!heldSnapshot)
+            return false;
+        holdSnapshot = false;
+        handshake(heldSnapshot);
+        heldSnapshot = 0;
+    } else if (mode == "reboot" || mode == "slow-reboot") {
+        holdSnapshot = mode == "slow-reboot";
         meshtastic_FromRadio r{};
         r.which_payload_variant = meshtastic_FromRadio_rebooted_tag;
         publish(r);

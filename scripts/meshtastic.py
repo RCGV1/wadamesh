@@ -262,6 +262,7 @@ def sim_build(options):
 
 
 def test_host():
+    run([sys.executable, ROOT / "desktop/tests/run_display_boot.py"])
     env = dict(os.environ)
     env['UBSAN_OPTIONS'] = 'halt_on_error=1'
     for script in ['test-wadamesh-host.py', 'test-wadamesh-ui.py']:

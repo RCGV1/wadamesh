@@ -30,7 +30,7 @@ class ST7789LCDDisplay : public DisplayDriver
 #else
     static constexpr int backlight = PIN_TFT_LEDA_CTL, lit = HIGH;
 #endif
-    bool on = true;
+    bool on = false;
     uint16_t color = 0xffff;
     struct Guard {
         Guard() { wadaSpiLock(); }
@@ -43,8 +43,14 @@ class ST7789LCDDisplay : public DisplayDriver
 #else
     ST7789LCDDisplay() : DisplayDriver(240, 320) {}
 #endif
+    void prepareForBoot()
+    {
+        pinMode(backlight, OUTPUT);
+        turnOff();
+    }
     bool begin()
     {
+        prepareForBoot();
         Guard g;
 #ifdef WADA_PAGER
         panel.init();
@@ -60,8 +66,10 @@ class ST7789LCDDisplay : public DisplayDriver
         panel.setRotation(0);
 #endif
 #endif
-        pinMode(backlight, OUTPUT);
-        digitalWrite(backlight, lit);
+        // The controller can retain pixels across a CPU reset. Clear the
+        // visible area under the existing SPI guard before exposing it.
+        panel.fillScreen(0);
+        turnOn();
         return true;
     }
     bool isOn() override { return on; }

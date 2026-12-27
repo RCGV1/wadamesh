@@ -44741,9 +44741,21 @@ static void buildAboutSettings() {
 }
 
 
+#if defined(WADA_MESHTASTIC)
+static bool wadaWaitingForSettings = false;
+#endif
 static void settingsCatBuild(int cat) {
 #if defined(WADA_MESHTASTIC)
   if (wadaBackend) {
+    // The UI starts before PacketAPI has delivered its first config snapshot.
+    // Only replace the waiting page, never an in-progress edit during readback.
+    wadaWaitingForSettings = !wadaBackend->ownsPrefs() &&
+        (cat == CAT_PROFILE || cat == CAT_RADIO || cat == CAT_WIFI || cat == CAT_BLUETOOTH ||
+         cat == CAT_CHANNELS || cat == CAT_NODEINFO || cat == CAT_GPS);
+    if (wadaWaitingForSettings) {
+      setNote(setCard("Meshtastic"), "Waiting for radio settings");
+      return;
+    }
     if (cat == CAT_RADIO) { wadaBuildRadioSettings(); return; }
     if (cat == CAT_WIFI) { wadaBuildWifiSettings(); return; }
     if (cat == CAT_BLUETOOTH) { wadaBuildBluetoothSettings(); return; }
@@ -69724,11 +69736,16 @@ static void sdFallbackNotice() {
       : TR("The SD card could not be read, so this start runs from internal storage. This device had no copy of the node's key, so it started with a new one; the card still holds the old key, and its messages, contacts and settings."),
       TR("Try the card again"), sdFallbackRetryCb);
 }
+#if defined(WADA_MESHTASTIC)
+static bool wadaSetupPending = false;
+#endif
 static void setupWizardMaybeOpen() {
 #if defined(WADA_MESHTASTIC)
-  if (touchPrefsGetSetupDone()) return;
+  wadaSetupPending = !touchPrefsGetSetupDone();
+  if (!wadaSetupPending || !wadaBackend || !wadaBackend->ownsPrefs()) return;
+  wadaSetupPending = false;
   touchPrefsSetSetupDone(true);
-  if (wadaBackend && wadaBackend->ownsPrefs() && wadaBackend->loraConfig().region == meshtastic_Config_LoRaConfig_RegionCode_UNSET)
+  if (wadaBackend->loraConfig().region == meshtastic_Config_LoRaConfig_RegionCode_UNSET)
     openSettingsCategory(CAT_RADIO);
   return;
 #endif
@@ -84624,6 +84641,12 @@ void UITask::loop() {
   uiCp("ui:ctdirty");
 #if defined(WADA_MESHTASTIC)
   wadaNativeNodeTick();
+  if (wadaBackend && wadaBackend->ownsPrefs()) {
+    if (wadaWaitingForSettings && s_settings_sheet && s_settings_open_cat >= 0)
+      openSettingsCategory(s_settings_open_cat);
+    if (wadaSetupPending && !s_settings_sheet && !settingsModalIsOpen() && getActiveTab() == HOME_TAB_INDEX)
+      setupWizardMaybeOpen();
+  }
   if (wadaBackend) remoteEditorTick();
 #endif
   // A contact was discovered/updated via an advert — possibly while a companion app was connected

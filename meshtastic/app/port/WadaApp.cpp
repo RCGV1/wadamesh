@@ -162,6 +162,7 @@ static void runUi(void *)
 }
 void wadaStart()
 {
+    display.prepareForBoot();
     wadaInitPacketApi();
     BaseType_t ok = xTaskCreatePinnedToCore(runUi, "WADAMESH", 32768, nullptr, 1, nullptr, 0);
     assert(ok == pdPASS);

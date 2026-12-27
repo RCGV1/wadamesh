@@ -216,11 +216,13 @@ class WadaMeshtasticBackend : public MeshBackend
     uint32_t traceId = 0, traceTo = 0, traceAt = 0, lastTrace = 0;
     bool configured = false, syncPending = false, haveLoRa = false, managed = false;
     struct SettingsCheck {
-        bool names = false, radio = false, sawOwner = false, sawRadio = false;
+        uint32_t names = 0, radio = 0; // outstanding local admin packet IDs
+        bool sawOwner = false, sawRadio = false;
         uint32_t started = 0, snapshot = 0;
         meshtastic_User user{};
         meshtastic_Config_LoRaConfig lora{};
     } check;
+    void settingsFailure(uint32_t id, const char *reason);
     void finishSettingsCheck(bool timeout);
     uint32_t newId();
     bool submit(meshtastic_ToRadio &);

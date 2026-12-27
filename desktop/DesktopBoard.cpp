@@ -83,7 +83,6 @@ void wadaBoardBegin()
     SPIFFS.begin(true);
     LittleFS.begin(true);
     rtc_clock.setCurrentTime(uint32_t(time(nullptr)));
-    touchPrefsSetSetupDone(true);
     desktopRadioInit(wadaHostDataDir());
     wadaUi = new UITask(&board, &serialInterface);
     wadaMesh = new MyMesh(rtc_clock, wadaUi);

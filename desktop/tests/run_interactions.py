@@ -10,16 +10,70 @@ from concurrent.futures import ThreadPoolExecutor
 SIM = Path(__file__).resolve().parents[1] / 'build/wadamesh-meshtastic-sim'
 
 
-def run(folder, name, commands):
+def run(folder, name, commands, **environment):
     folder.mkdir(exist_ok=True)
     script = folder / (name + '.wada')
     script.write_text('wait 3600\n' + commands.strip() + '\nquit\n')
     result = subprocess.run([SIM, '--size', '320x240', '--headless', '--script', script, '--shots', folder],
-                            env=dict(os.environ, WADA_NET='0', WADA_DATA_DIR=str(folder / 'data')),
+                            env=dict(os.environ, WADA_NET='0', WADA_DATA_DIR=str(folder / 'data'), **environment),
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90, text=True)
     if result.returncode:
         raise RuntimeError(f'{name} failed\n{result.stdout}')
     print(f'{name} passed', flush=True)
+
+
+def first_boot(folder):
+    run(folder, 'first-boot', """
+expect-text "MESHTASTIC LORA"
+choose "Region" "US"
+click-text "Apply LoRa settings"
+wait 1400
+expect-state "lora.region_name" "US"
+expect-text "LoRa settings confirmed by radio"
+""", WADA_SIM_UNSET_REGION='1')
+
+
+def delayed_settings(folder):
+    run(folder, 'delayed-settings', """
+scenario slow-reboot
+wait 400
+click-text "Settings"
+wait 400
+click-text "Profile"
+wait 400
+expect-text "Waiting for radio settings"
+scenario resume-sync
+wait 500
+set-text "Long name (24 bytes)" "After sync"
+scenario reject-local-write
+click-text "Apply names"
+wait 750
+expect-state "owner_writes" "0"
+expect-text "Names rejected: Not authorized"
+click-text "Apply names"
+wait 1400
+expect-state "owner.long_name" "After sync"
+expect-text "Names confirmed by radio"
+key esc
+wait 600
+scenario slow-reboot
+wait 400
+click-text "LoRa"
+wait 450
+expect-text "Waiting for radio settings"
+scenario resume-sync
+wait 500
+set-text "Hop limit" "5"
+scenario reject-local-write
+click-text "Apply LoRa settings"
+wait 750
+expect-state "lora_writes" "0"
+expect-text "LoRa rejected: Not authorized"
+click-text "Apply LoRa settings"
+wait 1400
+expect-state "lora.hop_limit" "5"
+expect-text "LoRa settings confirmed by radio"
+""")
 
 
 def settings(folder):
@@ -75,6 +129,11 @@ set-text "Long name (24 bytes)" "Rejected"
 click-text "Apply names"
 wait 1400
 expect-state "rejections" "1"
+expect-state "owner.long_name" "Test Radio"
+expect-text "Names rejected: Radio queue rejected the request"
+scenario ack-only-local-admin
+click-text "Apply names"
+wait 1400
 expect-state "owner.long_name" "Test Radio"
 expect-text "Names not confirmed. Reopen Profile to check."
 """)
@@ -409,7 +468,7 @@ expect-state "remote_writes" "0"
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=4) as pool:
-        tests = (settings, channel, direct, admin, typing, managed, hashtag, secondary, keyless,
+        tests = (first_boot, delayed_settings, settings, channel, direct, admin, typing, managed, hashtag, secondary, keyless,
                  remote_names, remote_lora, remote_denied, remote_expired, remote_unapplied,
                  remote_channel, remote_new_channel, remote_keys, remote_revoke, remote_lockout,
                  remote_invalid_key, remote_duplicate_admin, remote_key_mismatch)

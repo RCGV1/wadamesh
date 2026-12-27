@@ -111,6 +111,10 @@ install options. The upstream web flasher distributes MeshCore builds.
 
 ### Check a Meshtastic installation
 
+If you see **Waiting for radio settings** after startup, leave the page open.
+It loads automatically when the radio finishes syncing. After Apply, wait for
+confirmation from the radio. A rejection leaves your draft available to edit.
+
 * In **Settings → Profile**, enter both names and tap **Apply names**. The
   limits are 24 UTF-8 bytes for the long name and 4 for the short name.
 * In **Settings → LoRa**, select your region and a compatible preset, then
